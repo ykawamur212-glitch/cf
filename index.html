@@ -1,174 +1,132 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CF区分ドロップ 〜連結キャッシュ・フロー計算書マスター〜</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
-    /* ベース設定・スマホ操作最適化 */
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
     }
 
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
       height: 100%;
-      background-color: #020617; /* slate-950 */
+      background-color: #020617;
       color: #f8fafc;
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
-      overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
+      font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
     }
 
-    /* スマホ縦画面コンテナ（PCでも中央に430px幅で表示） */
-    #app-shell {
-      width: 100%;
-      max-width: 430px;
-      height: 100dvh;
-      margin: 0 auto;
-      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 0 50px rgba(0, 0, 0, 0.7);
-    }
-
-    /* スクロールバーのカスタマイズ */
+    /* カスタムスクロールバー */
     .custom-scroll::-webkit-scrollbar {
       width: 5px;
     }
     .custom-scroll::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.5);
+      background: rgba(15, 23, 42, 0.4);
     }
     .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.35);
+      background: rgba(100, 116, 139, 0.5);
       border-radius: 9999px;
     }
 
-    /* プレイエリアのグリッド背景 */
-    .play-grid-bg {
+    /* 落下エリアのグリッド背景 */
+    .drop-grid-bg {
       background-image:
-        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+        linear-gradient(to right, rgba(51, 65, 85, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.25) 1px, transparent 1px);
       background-size: 28px 28px;
     }
 
-    /* デッドラインの警告ストライプ */
-    .deadline-stripe {
-      background: repeating-linear-gradient(
-        -45deg,
-        rgba(239, 68, 68, 0.25),
-        rgba(239, 68, 68, 0.25) 10px,
-        rgba(239, 68, 68, 0.08) 10px,
-        rgba(239, 68, 68, 0.08) 20px
-      );
+    /* 残り時間ピンチ時の微振動 */
+    @keyframes dangerShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      50% { transform: translateX(3px); }
+      75% { transform: translateX(-2px); }
+    }
+    .card-danger-shake {
+      animation: dangerShake 0.22s linear infinite;
     }
 
-    /* ペナルティ時のタイマー赤フラッシュ */
-    @keyframes penaltyFlash {
-      0% { color: #ef4444; transform: scale(1.18); }
-      100% { color: #f8fafc; transform: scale(1); }
-    }
-    .animate-penalty-flash {
-      animation: penaltyFlash 0.55s ease-out;
-    }
-
-    /* +5.00s ポップアップ */
-    @keyframes floatUpFade {
-      0% { opacity: 1; transform: translateY(0) scale(1); }
-      100% { opacity: 0; transform: translateY(-28px) scale(1.1); }
-    }
-    .animate-float-up {
-      animation: floatUpFade 0.8s ease-out forwards;
-    }
-
-    /* フィードバックオーバーレイのポップイン */
+    /* フィードバックポップイン */
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.82); }
-      40% { opacity: 1; transform: scale(1.04); }
+      70% { opacity: 1; transform: scale(1.04); }
       100% { opacity: 1; transform: scale(1); }
     }
     .animate-pop-in {
       animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* ボタン押下エフェクト */
-    .game-btn {
-      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    /* ペナルティ数値の上昇フェード */
+    @keyframes floatUpFade {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(1.15); }
     }
-    .game-btn:active, .game-btn.pressed {
+    .animate-float-penalty {
+      animation: floatUpFade 0.85s ease-out forwards;
+    }
+
+    /* ゲームボタンの押し込み感 */
+    .game-btn {
+      transition: transform 0.08s ease, filter 0.1s ease;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .game-btn:active,
+    .game-btn.pressed {
       transform: translateY(3px) scale(0.97);
       filter: brightness(1.12);
     }
-
-    /* 警告時のカード振動 */
-    @keyframes subtleShake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-2px); }
-      75% { transform: translateX(2px); }
-    }
-    .card-danger-shake {
-      animation: subtleShake 0.18s infinite;
-    }
-
-    /* 数字の等幅表示 */
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
   </style>
 </head>
-<body>
-  <div id="app-shell" class="sm:border-x sm:border-slate-800">
+<body class="flex items-center justify-center min-h-screen bg-slate-950">
+
+  <!-- スマホ縦画面フレーム -->
+  <div id="app-shell" class="relative w-full max-w-[430px] h-[100dvh] sm:h-[min(860px,96dvh)] sm:rounded-[2rem] sm:border sm:border-slate-800 sm:shadow-2xl sm:shadow-black/80 bg-slate-900 overflow-hidden flex flex-col">
 
     <!-- ==================== 1. スタート画面 ==================== -->
     <section id="screen-start" class="flex flex-col h-full overflow-y-auto custom-scroll p-5 pb-6">
-      <!-- ヘッダーバー（サウンド切替） -->
+      <!-- ヘッダーバー（バッジ＆サウンド切替） -->
       <div class="flex items-center justify-between mb-3">
         <div class="flex flex-wrap items-center gap-1.5">
+          <span class="inline-flex items-center px-2 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/35 text-[11px] font-bold text-fuchsia-300">
+            6択（区分＆±）
+          </span>
           <span class="inline-flex items-center px-2 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
             全50問収録
           </span>
           <span class="inline-flex items-center px-2 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-[11px] font-semibold text-sky-300">
-            第1法準拠
+            第1法・間接法準拠
           </span>
           <span class="inline-flex items-center px-2 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-300">
             10問タイムアタック
           </span>
         </div>
         <button id="btn-sound-toggle" type="button" class="p-2 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 hover:text-white transition shrink-0 ml-2" title="効果音 ON/OFF">
-          <svg id="icon-sound-on" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg id="icon-sound-on" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           </svg>
-          <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
           </svg>
         </button>
       </div>
 
-      <!-- タイトルロゴエリア -->
-      <div class="text-center my-2">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 via-emerald-500 to-amber-500 p-[2px] shadow-lg shadow-blue-500/20 mb-3">
-          <div class="w-full h-full rounded-[14px] bg-slate-900 flex items-center justify-center">
-            <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-            </svg>
-          </div>
-        </div>
-        <h1 class="text-3xl font-black tracking-tight text-white leading-tight">
+      <!-- タイトルロゴ -->
+      <div class="text-center mt-1 mb-2">
+        <h1 class="text-3xl font-black tracking-tight bg-gradient-to-r from-sky-300 via-emerald-300 to-amber-300 bg-clip-text text-transparent">
           CF区分ドロップ
         </h1>
-        <p class="text-xs font-semibold text-slate-400 mt-1 tracking-wide">
+        <p class="text-xs font-bold text-slate-400 tracking-wider mt-1">
           〜連結キャッシュ・フロー計算書マスター〜
         </p>
       </div>
@@ -176,16 +134,16 @@
       <!-- 3区分のカラーバッジ -->
       <div class="grid grid-cols-3 gap-2 my-3">
         <div class="rounded-xl bg-blue-500/10 border border-blue-500/30 py-2 px-1 text-center">
-          <div class="text-xs font-bold text-blue-400">営業活動</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Operating</div>
+          <div class="text-xs font-bold text-blue-400">営業活動 ±</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">加算・収入 / 減算・支出</div>
         </div>
         <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 py-2 px-1 text-center">
-          <div class="text-xs font-bold text-emerald-400">投資活動</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Investing</div>
+          <div class="text-xs font-bold text-emerald-400">投資活動 ±</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">収入 / 支出</div>
         </div>
         <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 py-2 px-1 text-center">
-          <div class="text-xs font-bold text-amber-400">財務活動</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Financing</div>
+          <div class="text-xs font-bold text-amber-400">財務活動 ±</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">収入 / 支出</div>
         </div>
       </div>
 
@@ -194,7 +152,7 @@
         <div class="flex items-start gap-2">
           <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-[10px]">1</span>
           <p class="text-slate-200">
-            全50問からランダムに出題される<strong class="text-white">全10問</strong>を時間内に3区分へ仕分け！クリアタイムで順位が決まります（不正解・時間切れは<span class="text-rose-400 font-bold">+5.00秒ペナルティ</span>）。
+            全50問からランダムに出題される<strong class="text-white">全10問</strong>を、時間内に<strong class="text-white">「区分（営業/投資/財務）」＋「符号（＋/－）」の6択</strong>で仕分け！（不正解・時間切れは<span class="text-rose-400 font-bold">+5.00秒ペナルティ</span>）
           </p>
         </div>
         <div class="pt-2 border-t border-slate-700/70 text-[11px] text-slate-300 bg-slate-900/50 rounded-xl p-2.5">
@@ -202,27 +160,27 @@
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            会計基準の前提条件
+            会計基準の前提条件（第1法・間接法）
           </div>
-          日本の『連結キャッシュ・フロー計算書に係る会計基準』および『同実務指針』準拠。利息・配当金は<strong class="text-white">【第1法】</strong>（受取利息・配当金・支払利息＝営業、配当金支払＝財務）を採用。一般事業会社を前提とします。
+          日本の『連結キャッシュ・フロー計算書に係る会計基準』および『同実務指針』準拠。<strong class="text-white">間接法の営業活動では「加算調整＝＋」「減算調整＝－」</strong>として判定します。利息・配当金は<strong class="text-white">【第1法】</strong>を採用。
         </div>
       </div>
 
       <!-- 難易度選択 -->
       <div class="mb-3.5">
-        <label class="block text-xs font-bold text-slate-300 mb-1.5">難易度（落下スピード）</label>
+        <label class="block text-xs font-bold text-slate-300 mb-1.5">難易度（落下スピード・終盤に向けて加速）</label>
         <div class="grid grid-cols-2 gap-2.5">
           <button type="button" data-diff="normal" class="diff-btn rounded-xl p-2.5 border-2 border-sky-500 bg-sky-500/15 text-left transition">
             <div class="flex items-center justify-between">
               <span class="text-sm font-bold text-white">標準</span>
-              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300">8秒/問</span>
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300">10s→7.3s</span>
             </div>
             <div class="text-[10px] text-slate-300 mt-1">じっくり判断して学習</div>
           </button>
           <button type="button" data-diff="hard" class="diff-btn rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/60 text-left transition">
             <div class="flex items-center justify-between">
               <span class="text-sm font-bold text-slate-200">上級</span>
-              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">5秒/問</span>
+              <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">7s→4.8s</span>
             </div>
             <div class="text-[10px] text-slate-400 mt-1">実務レベルの即断力</div>
           </button>
@@ -232,133 +190,188 @@
       <!-- プレイヤー名入力 -->
       <div class="mb-4">
         <label for="input-player-name" class="block text-xs font-bold text-slate-300 mb-1.5">プレイヤー名（ランキング登録用）</label>
-        <input id="input-player-name" type="text" maxlength="12" placeholder="ゲスト"
-          class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition">
+        <input id="input-player-name" type="text" maxlength="16" placeholder="例：会計マスター"
+          class="w-full rounded-xl bg-slate-800/90 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
       </div>
 
       <!-- アクションボタン -->
-      <div class="mt-auto space-y-2.5 pt-1">
+      <div class="mt-auto space-y-2.5">
         <button id="btn-start-game" type="button"
-          class="game-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 text-white font-black text-base shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2">
-          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z"/>
+          class="game-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 text-white font-black text-base shadow-lg shadow-blue-900/50 border-b-4 border-indigo-800 flex items-center justify-center gap-2">
+          <span>ゲームスタート</span>
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
           </svg>
-          ゲームスタート（全10問）
         </button>
+
         <button id="btn-open-ranking" type="button"
-          class="game-btn w-full py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm hover:bg-slate-700/80 flex items-center justify-center gap-1.5">
+          class="w-full py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs transition flex items-center justify-center gap-1.5">
           <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
           </svg>
-          ランキングを見る
+          <span>ランキングを見る（TOP 10）</span>
         </button>
       </div>
     </section>
 
     <!-- ==================== 2. プレイ画面 ==================== -->
     <section id="screen-play" class="hidden flex-col h-full">
-      <!-- 上部ヘッダー -->
-      <header class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between z-20">
-        <!-- 問題数 -->
-        <div class="flex flex-col">
-          <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Question</span>
-          <div class="text-base font-black text-white tabular-nums">
-            <span id="hud-q-num" class="text-sky-400">1</span>
-            <span class="text-slate-500 text-xs font-bold">/ 10</span>
-          </div>
-        </div>
-
-        <!-- リアルタイムタイマー -->
-        <div class="relative flex flex-col items-center">
-          <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Total Time</span>
-          <div id="hud-timer" class="text-2xl font-black text-white tabular-nums tracking-tight leading-none mt-0.5">
-            0.00<span class="text-xs font-bold text-slate-400 ml-0.5">s</span>
-          </div>
-          <!-- ペナルティポップアップ領域 -->
-          <div id="penalty-popup-container" class="absolute -bottom-5 left-1/2 -translate-x-1/2 pointer-events-none whitespace-nowrap"></div>
-        </div>
-
-        <!-- 正答数 & 中断ボタン -->
-        <div class="flex items-center gap-2.5">
-          <div class="flex flex-col items-end">
-            <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Correct</span>
-            <div class="text-base font-black text-emerald-400 tabular-nums">
-              <span id="hud-correct">0</span>
-              <span class="text-slate-500 text-xs font-bold">問</span>
+      <!-- 上部HUD -->
+      <header class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-4 pt-3 pb-2.5 z-20">
+        <div class="flex items-center justify-between gap-2">
+          <!-- 問題番号＆正答数 -->
+          <div class="flex items-center gap-2">
+            <div class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+              <span class="text-[10px] text-slate-400 font-bold block leading-none">QUESTION</span>
+              <span id="hud-progress" class="text-sm font-black text-white tabular-nums">1 / 10</span>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+              <span class="text-[10px] text-emerald-300/80 font-bold block leading-none">正解</span>
+              <span id="hud-correct" class="text-sm font-black text-emerald-400 tabular-nums">0</span>
             </div>
           </div>
-          <button id="btn-quit-game" type="button" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white border border-slate-700" title="タイトルへ戻る">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+
+          <!-- タイム表示 -->
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-slate-400 leading-none">TOTAL TIME</div>
+            <div class="flex items-baseline justify-end gap-1.5">
+              <span id="hud-total-time" class="text-lg font-black text-sky-300 tabular-nums">0.00s</span>
+              <span id="hud-penalty-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 tabular-nums">+0s</span>
+            </div>
+          </div>
+
+          <!-- 中断ボタン -->
+          <button id="btn-quit-game" type="button" class="p-2 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-400 hover:text-white transition" title="タイトルへ戻る">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-      </header>
 
-      <!-- 中央プレイエリア（落ち物エリア） -->
-      <main id="play-area" class="relative flex-1 overflow-hidden play-grid-bg">
-        <!-- 上部の進捗バー（残り時間） -->
-        <div class="absolute top-0 left-0 right-0 h-1.5 bg-slate-800/90 z-10">
+        <!-- 残り時間バー -->
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2.5">
           <div id="question-time-bar" class="h-full bg-sky-400 transition-colors duration-150" style="width: 100%;"></div>
         </div>
+      </header>
 
-        <!-- 落下する問題カード -->
-        <div id="falling-card" class="absolute left-4 right-4 z-10 will-change-transform" style="top: 0px;">
-          <div id="falling-card-inner" class="rounded-2xl bg-slate-800/95 border-2 border-sky-400/70 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm transition-colors duration-150">
+      <!-- 落下エリア -->
+      <main id="drop-zone" class="relative flex-1 overflow-hidden drop-grid-bg bg-slate-950/80">
+        <!-- 落下カード -->
+        <div id="falling-card" class="absolute left-3.5 right-3.5 top-0 z-10 will-change-transform" style="transform: translateY(0px);">
+          <div id="falling-card-inner" class="rounded-2xl bg-slate-800/95 border-2 border-sky-400/70 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm">
             <div class="flex items-center justify-between mb-2">
               <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900/80 text-[10px] font-bold text-slate-300 border border-slate-700">
-                CF項目
+                CF項目（区分＋符号）
               </span>
-              <span id="card-remaining-sec" class="text-xs font-extrabold text-sky-300 tabular-nums">8.0s</span>
+              <span id="card-remaining-sec" class="text-xs font-extrabold text-sky-300 tabular-nums">10.0s</span>
             </div>
-            <p id="card-question-text" class="text-[15px] sm:text-base font-bold text-white leading-snug text-center py-1">
-              問題テキスト
+            <p id="card-question-text" class="text-[15px] font-bold text-white leading-snug min-h-[2.8rem] flex items-center">
+              読み込み中...
             </p>
           </div>
         </div>
 
-        <!-- 下部デッドライン -->
-        <div id="deadline-zone" class="absolute bottom-0 left-0 right-0 h-11 deadline-stripe border-t-2 border-dashed border-rose-500/80 flex items-center justify-center pointer-events-none">
-          <span class="text-[11px] font-black tracking-widest text-rose-400/90 uppercase flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            DEADLINE（時間切れ +5.0s）
+        <!-- ペナルティ浮遊テキストのコンテナ -->
+        <div id="penalty-float-layer" class="pointer-events-none absolute inset-0 z-30"></div>
+
+        <!-- タイムアップライン -->
+        <div class="pointer-events-none absolute bottom-0 left-0 right-0 h-11 bg-gradient-to-t from-rose-950/85 via-rose-900/25 to-transparent border-t-2 border-dashed border-rose-500/60 flex items-center justify-center">
+          <span class="text-[10px] font-black tracking-widest text-rose-400/90 uppercase">
+            ▼ TIME UP LINE (+5.00s PENALTY) ▼
           </span>
         </div>
 
         <!-- 正誤フィードバックオーバーレイ -->
-        <div id="feedback-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] px-5">
-          <div id="feedback-box" class="animate-pop-in w-full max-w-[330px] rounded-2xl p-5 text-center border-2 shadow-2xl">
-            <div id="feedback-icon" class="text-4xl font-black mb-1"></div>
-            <div id="feedback-title" class="text-xl font-black tracking-tight"></div>
-            <div id="feedback-sub" class="text-xs font-bold mt-1.5 opacity-90"></div>
+        <div id="feedback-overlay" class="hidden absolute inset-0 z-40 bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-5">
+          <div id="feedback-box" class="w-full max-w-[320px] rounded-2xl p-5 text-center border-2">
+            <div id="feedback-icon" class="text-5xl font-black leading-none mb-1">✓</div>
+            <div id="feedback-title" class="text-lg font-black mb-1">NICE! 正解！</div>
+            <div id="feedback-sub" class="text-xs"></div>
           </div>
         </div>
       </main>
 
-      <!-- 下部コントローラー（3区分ボタン） -->
-      <footer class="shrink-0 bg-slate-900 border-t border-slate-800 p-3 pb-4 z-20">
-        <div class="grid grid-cols-3 gap-2.5">
-          <!-- 営業活動 -->
-          <button type="button" data-answer="営業" id="btn-ans-operating"
-            class="game-btn flex flex-col items-center justify-center py-4 px-1 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-600 border-b-4 border-blue-800 text-white shadow-lg shadow-blue-900/40">
-            <span class="text-base font-black tracking-tight">営業活動</span>
-            <span class="text-[10px] font-semibold text-blue-100/80 mt-1 px-1.5 py-0.5 rounded bg-blue-950/35">1 / ←</span>
+      <!-- 下部コントローラー（3列 × 2行 6択ボタン） -->
+      <footer class="shrink-0 bg-slate-900 border-t border-slate-800 p-2.5 pb-3.5 z-20">
+        <div class="grid grid-cols-3 gap-2">
+          <!-- 上段：プラス（＋） -->
+          <!-- 営業 ＋ -->
+          <button type="button" data-answer="営業+" id="btn-ans-op-plus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-blue-400 to-blue-600 border-b-4 border-blue-800 text-white shadow-md shadow-blue-900/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-blue-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">営業 ＋</span>
+            </div>
+            <span class="text-[9px] font-bold text-blue-100/90 mt-0.5">収入 / 加算</span>
+            <span class="text-[9px] font-semibold text-blue-100/75 mt-0.5 px-1.5 rounded bg-blue-950/35">Q / 1</span>
           </button>
 
-          <!-- 投資活動 -->
-          <button type="button" data-answer="投資" id="btn-ans-investing"
-            class="game-btn flex flex-col items-center justify-center py-4 px-1 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-4 border-emerald-800 text-white shadow-lg shadow-emerald-900/40">
-            <span class="text-base font-black tracking-tight">投資活動</span>
-            <span class="text-[10px] font-semibold text-emerald-100/80 mt-1 px-1.5 py-0.5 rounded bg-emerald-950/35">2 / ↓</span>
+          <!-- 投資 ＋ -->
+          <button type="button" data-answer="投資+" id="btn-ans-inv-plus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-4 border-emerald-800 text-white shadow-md shadow-emerald-900/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-emerald-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">投資 ＋</span>
+            </div>
+            <span class="text-[9px] font-bold text-emerald-100/90 mt-0.5">収入 / 増加</span>
+            <span class="text-[9px] font-semibold text-emerald-100/75 mt-0.5 px-1.5 rounded bg-emerald-950/35">W / 2</span>
           </button>
 
-          <!-- 財務活動 -->
-          <button type="button" data-answer="財務" id="btn-ans-financing"
-            class="game-btn flex flex-col items-center justify-center py-4 px-1 rounded-2xl bg-gradient-to-b from-amber-500 to-amber-600 border-b-4 border-amber-800 text-white shadow-lg shadow-amber-900/40">
-            <span class="text-base font-black tracking-tight">財務活動</span>
-            <span class="text-[10px] font-semibold text-amber-100/80 mt-1 px-1.5 py-0.5 rounded bg-amber-950/35">3 / →</span>
+          <!-- 財務 ＋ -->
+          <button type="button" data-answer="財務+" id="btn-ans-fin-plus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 border-b-4 border-amber-800 text-white shadow-md shadow-amber-900/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-amber-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">財務 ＋</span>
+            </div>
+            <span class="text-[9px] font-bold text-amber-100/90 mt-0.5">収入 / 増加</span>
+            <span class="text-[9px] font-semibold text-amber-100/75 mt-0.5 px-1.5 rounded bg-amber-950/35">E / 3</span>
+          </button>
+
+          <!-- 下段：マイナス（－） -->
+          <!-- 営業 － -->
+          <button type="button" data-answer="営業-" id="btn-ans-op-minus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-blue-700 to-blue-900 border-b-4 border-slate-950 text-blue-50 shadow-md shadow-black/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">営業 －</span>
+            </div>
+            <span class="text-[9px] font-bold text-blue-200/85 mt-0.5">支出 / 減算</span>
+            <span class="text-[9px] font-semibold text-blue-200/70 mt-0.5 px-1.5 rounded bg-slate-950/45">A / 4</span>
+          </button>
+
+          <!-- 投資 － -->
+          <button type="button" data-answer="投資-" id="btn-ans-inv-minus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-emerald-700 to-emerald-900 border-b-4 border-slate-950 text-emerald-50 shadow-md shadow-black/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">投資 －</span>
+            </div>
+            <span class="text-[9px] font-bold text-emerald-200/85 mt-0.5">支出 / 減少</span>
+            <span class="text-[9px] font-semibold text-emerald-200/70 mt-0.5 px-1.5 rounded bg-slate-950/45">S / 5</span>
+          </button>
+
+          <!-- 財務 － -->
+          <button type="button" data-answer="財務-" id="btn-ans-fin-minus"
+            class="game-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-gradient-to-b from-amber-700 to-amber-900 border-b-4 border-slate-950 text-amber-50 shadow-md shadow-black/40">
+            <div class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              </svg>
+              <span class="text-[15px] font-black tracking-tight">財務 －</span>
+            </div>
+            <span class="text-[9px] font-bold text-amber-200/85 mt-0.5">支出 / 減少</span>
+            <span class="text-[9px] font-semibold text-amber-200/70 mt-0.5 px-1.5 rounded bg-slate-950/45">D / 6</span>
           </button>
         </div>
       </footer>
@@ -366,107 +379,101 @@
 
     <!-- ==================== 3. リザルト画面 ==================== -->
     <section id="screen-result" class="hidden flex-col h-full overflow-y-auto custom-scroll p-5 pb-8">
-      <!-- 結果サマリーカード -->
-      <div class="rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 p-4 text-center shadow-xl mb-4">
+      <!-- リザルトヘッダー -->
+      <div class="text-center mb-4">
         <div class="flex items-center justify-center gap-2 mb-2">
-          <span id="res-rank-badge" class="px-3 py-1 rounded-full text-xs font-black tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          <span id="res-rank-badge" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-xs font-black text-amber-300">
             総合 第1位！
           </span>
-          <span id="res-diff-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200">
-            標準
+          <span id="res-diff-badge" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300">
+            標準（10s→7.3s）
           </span>
         </div>
 
         <!-- 称号ランク -->
-        <div class="my-2">
-          <div id="res-grade-letter" class="text-5xl font-black bg-clip-text text-transparent bg-gradient-to-b from-amber-300 to-amber-500 leading-none">
+        <div class="flex items-center justify-center gap-3 my-2">
+          <div id="res-grade-letter" class="text-6xl font-black leading-none bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
             S
           </div>
-          <div id="res-grade-title" class="text-sm font-extrabold text-white mt-1">
-            会計士レベル
+          <div class="text-left">
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">CERTIFIED RANK</div>
+            <div id="res-grade-title" class="text-lg font-black text-white">会計士レベル</div>
+            <div id="res-player-name" class="text-xs text-sky-300 font-semibold">ゲスト</div>
           </div>
         </div>
+      </div>
 
-        <!-- 最終タイム -->
-        <div class="mt-3 pt-3 border-t border-slate-700/80">
-          <div class="text-[11px] font-semibold text-slate-400">最終クリアタイム</div>
-          <div id="res-total-time" class="text-3xl font-black text-sky-400 tabular-nums mt-0.5">
-            21.45<span class="text-sm text-slate-400 ml-1">秒</span>
-          </div>
-          <div class="flex items-center justify-center gap-3 text-[11px] text-slate-300 mt-1.5 tabular-nums">
-            <span>ベース: <strong id="res-base-time" class="text-white">16.45s</strong></span>
-            <span class="text-slate-600">+</span>
-            <span>ペナルティ: <strong id="res-penalty-time" class="text-rose-400">5.00s</strong></span>
-          </div>
-          <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/60 text-xs font-bold text-slate-200">
-            正答率：<span id="res-accuracy" class="text-emerald-400">9 / 10問 (90%)</span>
-          </div>
+      <!-- スコア詳細カード -->
+      <div class="grid grid-cols-3 gap-2 mb-5">
+        <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-3 text-center">
+          <div class="text-[10px] font-bold text-slate-400">最終タイム</div>
+          <div id="res-total-time" class="text-lg font-black text-sky-300 tabular-nums mt-0.5">0.00s</div>
+        </div>
+        <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-3 text-center">
+          <div class="text-[10px] font-bold text-slate-400">正解数</div>
+          <div id="res-correct-count" class="text-lg font-black text-emerald-400 tabular-nums mt-0.5">10 / 10</div>
+        </div>
+        <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-3 text-center">
+          <div class="text-[10px] font-bold text-slate-400">ペナルティ</div>
+          <div id="res-penalty-time" class="text-lg font-black text-rose-400 tabular-nums mt-0.5">+0.00s</div>
         </div>
       </div>
 
       <!-- アクションボタン -->
-      <div class="grid grid-cols-2 gap-2.5 mb-5">
+      <div class="grid grid-cols-2 gap-2.5 mb-6">
         <button id="btn-retry-game" type="button"
-          class="game-btn py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white font-bold text-sm shadow-md shadow-sky-500/20">
+          class="game-btn py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 border-b-4 border-blue-800 text-white font-black text-sm shadow-lg">
           もう一度挑戦
         </button>
-        <button id="btn-back-title" type="button"
-          class="game-btn py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm hover:bg-slate-700">
-          タイトルに戻る
+        <button id="btn-back-home" type="button"
+          class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm transition">
+          タイトルへ戻る
         </button>
       </div>
 
-      <!-- ランキングボード -->
-      <div class="mb-5">
-        <h2 class="text-sm font-extrabold text-white mb-2 flex items-center gap-1.5">
-          <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-          </svg>
-          総合ランキング（TOP 10）
-        </h2>
-        <div id="result-ranking-list" class="rounded-2xl bg-slate-900/80 border border-slate-800 divide-y divide-slate-800/80 overflow-hidden">
-          <!-- JSで動的生成 -->
-        </div>
-      </div>
-
-      <!-- 今回の10問 振り返り・解説 -->
-      <div>
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-            今回の10問 振り返り・解説
+      <!-- 振り返り解説リスト -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-black text-white flex items-center gap-1.5">
+            <span class="w-1.5 h-4 rounded-full bg-sky-400 inline-block"></span>
+            全10問の振り返り・解説
           </h2>
           <span class="text-[10px] text-slate-400">タップで解説を開閉</span>
         </div>
-        <div id="review-list" class="space-y-2.5">
-          <!-- JSで動的生成 -->
-        </div>
+        <div id="review-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 総合ランキング（TOP 10） -->
+      <div>
+        <h2 class="text-sm font-black text-white flex items-center gap-1.5 mb-2.5">
+          <span class="w-1.5 h-4 rounded-full bg-amber-400 inline-block"></span>
+          総合ランキング（TOP 10）
+        </h2>
+        <div id="result-ranking-list" class="space-y-1.5"></div>
       </div>
     </section>
 
-    <!-- ==================== ランキングモーダル（スタート画面用） ==================== -->
-    <div id="modal-ranking" class="hidden absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="w-full max-h-[82vh] bg-slate-900 border border-slate-700 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
-        <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
-          <h3 class="text-base font-extrabold text-white flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-            </svg>
-            総合ランキング（TOP 10）
-          </h3>
-          <button id="btn-close-ranking" type="button" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <!-- ==================== 4. ランキングモーダル ==================== -->
+    <div id="modal-ranking" class="hidden absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-h-[85%] bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+          <h2 class="text-base font-black text-white flex items-center gap-2">
+            <span class="text-amber-400">★</span> 6択ランキング（TOP 10）
+          </h2>
+          <button id="btn-close-ranking" type="button" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <div id="modal-ranking-list" class="overflow-y-auto custom-scroll divide-y divide-slate-800/80 flex-1">
-          <!-- JSで動的生成 -->
-        </div>
-        <div class="p-3 border-t border-slate-800 bg-slate-900/90 text-center">
-          <button id="btn-close-ranking-bottom" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm hover:bg-slate-700">
+
+        <div id="modal-ranking-list" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-1.5"></div>
+
+        <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-between bg-slate-900/90">
+          <button id="btn-reset-ranking" type="button" class="text-[11px] font-bold text-slate-400 hover:text-rose-400 transition">
+            自分の記録をリセット
+          </button>
+          <button id="btn-close-ranking-bottom" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">
             閉じる
           </button>
         </div>
@@ -477,343 +484,12 @@
 
   <script>
     /**
-     * CF区分ドロップ 〜連結キャッシュ・フロー計算書マスター〜
-     * 日本の連結キャッシュ・フロー計算書に係る会計基準・実務指針準拠（第1法）
+     * CF区分ドロップ 〜連結キャッシュ・フロー計算書マスター〜（6択版：区分＋±判定）
+     * 日本の連結キャッシュ・フロー計算書に係る会計基準・実務指針準拠（第1法・間接法）
      */
 
     // =========================================================================
-    // 1. 問題データ（全50問：営業17・投資18・財務15）
-    // =========================================================================
-    const QUESTIONS_BANK = [
-      // ■ 営業活動（17問）
-      {
-        id: 1,
-        text: "受取利息及び受取配当金（第1法）",
-        answer: "営業",
-        explanation: "第1法では損益計算上の区分と整合させ、受取利息・受取配当金は営業活動（小計欄の下）に区分される。（※第2法では投資活動）"
-      },
-      {
-        id: 2,
-        text: "支払利息（第1法）",
-        answer: "営業",
-        explanation: "第1法では損益計算書上の費用区分と整合させ、支払利息は営業活動（小計欄の下）に区分される。（※第2法では財務活動）"
-      },
-      {
-        id: 3,
-        text: "法人税等の支払額",
-        answer: "営業",
-        explanation: "各活動区分への合理的な配分が実務上困難であるため、原則としてすべて営業活動（小計欄の下）に区分される。"
-      },
-      {
-        id: 4,
-        text: "法人税等の還付額",
-        answer: "営業",
-        explanation: "法人税等の支払額と同様、原則としてすべて営業活動（小計欄の下）に区分される。"
-      },
-      {
-        id: 5,
-        text: "火災等による保険金の受取額",
-        answer: "営業",
-        explanation: "投資活動・財務活動のいずれにも該当しない取引によるキャッシュ・フローとして、営業活動（小計欄の下）に区分される。"
-      },
-      {
-        id: 6,
-        text: "損害賠償金の支払額",
-        answer: "営業",
-        explanation: "特別損失に計上される項目であっても、投資・財務活動に該当しないため営業活動（小計欄の下）に区分される。"
-      },
-      {
-        id: 7,
-        text: "災害による原状回復費用の支払額",
-        answer: "営業",
-        explanation: "固定資産の新規取得ではなく災害に伴う原状回復費用であり、投資・財務活動に該当しないため営業活動に区分される。"
-      },
-      {
-        id: 8,
-        text: "事業構造改善に伴う特別退職金の支払額",
-        answer: "営業",
-        explanation: "特別損失となる割増退職金等であっても、人件費的性格を有し投資・財務活動に該当しないため営業活動に区分される。"
-      },
-      {
-        id: 9,
-        text: "資産除去債務の履行による支出",
-        answer: "営業",
-        explanation: "固定資産の除却・原状回復に伴う履行支出は、実務上、投資・財務活動以外の支出として営業活動に区分されるケースが多い点に注意。"
-      },
-      {
-        id: 10,
-        text: "売買目的有価証券の取得による支出（原則）",
-        answer: "営業",
-        explanation: "売買目的有価証券は棚卸資産と同様に営業循環過程にあるとみなされるため、原則として営業活動に区分される。"
-      },
-      {
-        id: 11,
-        text: "売買目的有価証券の売却による収入（原則）",
-        answer: "営業",
-        explanation: "売買目的有価証券の売買は短期的な売買差益の獲得を目的とする営業取引に準ずるため、原則として営業活動に区分される。"
-      },
-      {
-        id: 12,
-        text: "役員賞与の支払額",
-        answer: "営業",
-        explanation: "利益処分ではなく職務執行の対価（人件費）としての性格を有するため、営業活動に区分される。"
-      },
-      {
-        id: 13,
-        text: "オペレーティング・リース取引のリース料支払額（借手）",
-        answer: "営業",
-        explanation: "通常の賃貸借取引に準じた会計処理を行うため、支払リース料は営業活動に区分される。（※ファイナンス・リースは財務活動）"
-      },
-      {
-        id: 14,
-        text: "少額・短期リース（賃貸借処理）のリース料支払額",
-        answer: "営業",
-        explanation: "重要性が乏しく賃貸借処理を採用しているリース取引の支払額は、通常の賃借料と同様に営業活動に区分される。"
-      },
-      {
-        id: 15,
-        text: "営業費用の補填を目的とする補助金の受取額",
-        answer: "営業",
-        explanation: "雇用調整助成金など営業費用の補填を目的とする補助金は、営業活動（小計欄の上または下）に区分される。"
-      },
-      {
-        id: 16,
-        text: "製品保証引当金の取崩に伴う無償補修費の支払額",
-        answer: "営業",
-        explanation: "販売した製品のアフターサービスに係る支出であり、営業循環過程の取引として営業活動に区分される。"
-      },
-      {
-        id: 17,
-        text: "営業取引をヘッジ対象とするデリバティブ取引の決済収支",
-        answer: "営業",
-        explanation: "ヘッジ手段に係るキャッシュ・フローは、原則としてヘッジ対象（本問は営業取引）の区分に合わせて営業活動に区分される。"
-      },
-
-      // ■ 投資活動（18問）
-      {
-        id: 18,
-        text: "定期預金（預入期間3か月超）の預入による支出",
-        answer: "投資",
-        explanation: "預入期間3か月以内は現金同等物だが、3か月超の定期預金は現金同等物に含まれず資金運用として投資活動に区分される。"
-      },
-      {
-        id: 19,
-        text: "定期預金（預入期間3か月超）の払戻による収入",
-        answer: "投資",
-        explanation: "現金同等物に該当しない3か月超の定期預金の払戻しは、資金運用の回収として投資活動に区分される。"
-      },
-      {
-        id: 20,
-        text: "譲渡性預金（償還期間3か月超）の取得による支出",
-        answer: "投資",
-        explanation: "取得日から償還日まで3か月以内なら現金同等物だが、3か月超の譲渡性預金は投資活動に区分される。"
-      },
-      {
-        id: 21,
-        text: "その他有価証券の取得による支出",
-        answer: "投資",
-        explanation: "売買目的以外の有価証券（その他有価証券・満期保有目的債券等）の取得は、投資活動に区分される。"
-      },
-      {
-        id: 22,
-        text: "満期保有目的債券の償還による収入",
-        answer: "投資",
-        explanation: "売買目的以外の有価証券の売却・償還による収入は、投資活動に区分される。"
-      },
-      {
-        id: 23,
-        text: "連結範囲の変更を伴う子会社株式の取得による支出",
-        answer: "投資",
-        explanation: "新たに連結子会社となる株式の取得（支配獲得）は、事業投資としての性格を有するため投資活動に区分される。"
-      },
-      {
-        id: 24,
-        text: "連結範囲の変更を伴う子会社株式の売却による収入",
-        answer: "投資",
-        explanation: "支配喪失を伴う子会社株式の売却は、事業投資の回収とみなされるため投資活動に区分される。"
-      },
-      {
-        id: 25,
-        text: "持分法適用関連会社株式の取得による支出",
-        answer: "投資",
-        explanation: "関連会社は連結範囲外であり、株式の取得は投資有価証券の取得と同様に投資活動に区分される。"
-      },
-      {
-        id: 26,
-        text: "事業の譲受による支出",
-        answer: "投資",
-        explanation: "他社からの事業の譲受は、設備投資や子会社買収と同様に将来の収益獲得に向けた投資活動に区分される。"
-      },
-      {
-        id: 27,
-        text: "事業の譲渡による収入",
-        answer: "投資",
-        explanation: "事業の譲渡による対価の受取は、事業投資の回収として投資活動に区分される。"
-      },
-      {
-        id: 28,
-        text: "有形固定資産の取得による支出",
-        answer: "投資",
-        explanation: "建物・機械装置・土地などの有形固定資産の取得支出は、投資活動の代表的な項目である。"
-      },
-      {
-        id: 29,
-        text: "設備関係支払手形の決済による支出",
-        answer: "投資",
-        explanation: "支払手形であっても営業取引（仕入）ではなく固定資産取得に伴う手形の決済であるため、投資活動に区分される。"
-      },
-      {
-        id: 30,
-        text: "固定資産の割賦購入に係る未払金の支払額",
-        answer: "投資",
-        explanation: "固定資産の取得に伴う支払であり、実務指針上、原則として投資活動（有形固定資産の取得による支出）に区分される。"
-      },
-      {
-        id: 31,
-        text: "無形固定資産（ソフトウェア等）の取得による支出",
-        answer: "投資",
-        explanation: "有形・無形を問わず、固定資産の取得による支出は投資活動に区分される。"
-      },
-      {
-        id: 32,
-        text: "関係会社への貸付けによる支出（金融業以外）",
-        answer: "投資",
-        explanation: "金融業以外の一般事業会社における貸付金の実行・回収は、資金運用として投資活動に区分される。"
-      },
-      {
-        id: 33,
-        text: "従業員への長期貸付金の回収による収入",
-        answer: "投資",
-        explanation: "一般事業会社における従業員等への貸付金の回収は、投資活動に区分される。"
-      },
-      {
-        id: 34,
-        text: "不動産賃貸借に係る敷金・保証金の差入による支出",
-        answer: "投資",
-        explanation: "オフィスや店舗の賃借等に伴う長期の敷金・保証金の差入および回収は、投資活動に区分される。"
-      },
-      {
-        id: 35,
-        text: "保険積立金の積立による支出",
-        answer: "投資",
-        explanation: "解約返戻金のある積立型保険の資産計上部分（保険積立金）の支出は、資金運用として投資活動に区分される。"
-      },
-
-      // ■ 財務活動（15問）
-      {
-        id: 36,
-        text: "短期借入れによる収入",
-        answer: "財務",
-        explanation: "金融機関等からの借入れによる資金調達は、短期・長期を問わず財務活動に区分される。"
-      },
-      {
-        id: 37,
-        text: "長期借入金の返済による支出",
-        answer: "財務",
-        explanation: "借入金の元本返済は、資金調達に伴う返済支出として財務活動に区分される。"
-      },
-      {
-        id: 38,
-        text: "コマーシャル・ペーパー（CP）の発行による収入",
-        answer: "財務",
-        explanation: "CPは短期の資金調達手段であり、短期借入金や社債と同様に財務活動に区分される。"
-      },
-      {
-        id: 39,
-        text: "社債の発行による収入",
-        answer: "財務",
-        explanation: "社債の発行による資金調達は、財務活動に区分される。（社債発行費は控除または財務活動で表示）"
-      },
-      {
-        id: 40,
-        text: "社債の償還による支出",
-        answer: "財務",
-        explanation: "発行した社債の償還（元本返済）による支出は、財務活動に区分される。（※保有社債の償還は投資活動）"
-      },
-      {
-        id: 41,
-        text: "株式の発行による収入（増資）",
-        answer: "財務",
-        explanation: "新株発行による自己資本の調達は、財務活動の代表的な項目である。"
-      },
-      {
-        id: 42,
-        text: "新株予約権の発行による収入",
-        answer: "財務",
-        explanation: "将来の株式発行に向けた資金調達活動に該当するため、財務活動に区分される。"
-      },
-      {
-        id: 43,
-        text: "自己株式の取得による支出",
-        answer: "財務",
-        explanation: "株主への資本の払戻しとしての性格を有するため、財務活動に区分される。"
-      },
-      {
-        id: 44,
-        text: "親会社株主への配当金の支払額（第1法）",
-        answer: "財務",
-        explanation: "第1法・第2法のいずれを採用しても、株主への配当金の支払額は財務活動に区分される。"
-      },
-      {
-        id: 45,
-        text: "非支配株主への配当金の支払額",
-        answer: "財務",
-        explanation: "親会社株主への配当金と同様、連結集団の資本提供者への還元であるため財務活動に区分される。"
-      },
-      {
-        id: 46,
-        text: "非支配株主からの払込みによる収入",
-        answer: "財務",
-        explanation: "子会社の増資等に伴う非支配株主からの払込みは、連結集団としての資金調達であり財務活動に区分される。"
-      },
-      {
-        id: 47,
-        text: "連結範囲の変更を伴わない子会社株式の取得による支出",
-        answer: "財務",
-        explanation: "支配獲得後の追加取得は非支配株主との資本取引とみなされるため、投資活動ではなく財務活動に区分される。"
-      },
-      {
-        id: 48,
-        text: "連結範囲の変更を伴わない子会社株式の売却による収入",
-        answer: "財務",
-        explanation: "支配が継続する範囲での子会社株式の一部売却は資本取引とみなされるため、財務活動に区分される。"
-      },
-      {
-        id: 49,
-        text: "ファイナンス・リース債務の返済による支出（借手・元本部分）",
-        answer: "財務",
-        explanation: "ファイナンス・リースは実質的に借入による資産購入とみなされ、リース債務の元本返済額は財務活動に区分される。"
-      },
-      {
-        id: 50,
-        text: "金融取引とみなされるセール・アンド・リースバックの売却収入",
-        answer: "財務",
-        explanation: "実質的に資産を担保とした借入（金融取引）とみなされるため、売却収入は投資活動ではなく財務活動に区分される。"
-      }
-    ];
-
-    // プリセットランキングデータ
-    const STORAGE_KEY = "cf_sorting_drop_rankings_v1";
-    const PRESET_RANKINGS = [
-      { id: "preset-1", name: "監査法人エース", time: 18.50, correct: 10, diff: "hard" },
-      { id: "preset-2", name: "経理スペシャリスト", time: 24.20, correct: 10, diff: "normal" },
-      { id: "preset-3", name: "財務マネージャー", time: 31.80, correct: 9, diff: "normal" },
-      { id: "preset-4", name: "簿記1級チャレンジャー", time: 42.00, correct: 8, diff: "normal" },
-      { id: "preset-5", name: "経理ルーキー", time: 55.00, correct: 7, diff: "normal" }
-    ];
-
-    const CATEGORY_META = {
-      "営業": { label: "営業活動", badgeClass: "bg-blue-500/20 text-blue-300 border-blue-500/40" },
-      "投資": { label: "投資活動", badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
-      "財務": { label: "財務活動", badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40" }
-    };
-
-    const TOTAL_QUESTIONS = 10;
-    const PENALTY_SECONDS = 5.0;
-    const FEEDBACK_DURATION_MS = 700;
-
-    // =========================================================================
-    // 2. サウンド管理（Web Audio APIによる軽量シンセ効果音）
+    // 1. サウンド管理（Web Audio API）
     // =========================================================================
     class SoundManager {
       constructor() {
@@ -821,83 +497,432 @@
         this.ctx = null;
       }
 
-      init() {
-        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this.ctx = new AudioCtx();
-        }
-        if (this.ctx && this.ctx.state === "suspended") {
-          this.ctx.resume();
+      ensureContext() {
+        if (!this.enabled) return null;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        } catch (err) {
+          return null;
         }
       }
 
       playTone(freq, duration, type = "sine", volume = 0.12, delay = 0) {
-        if (!this.enabled) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
         try {
-          this.init();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime + delay;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           osc.type = type;
           osc.frequency.setValueAtTime(freq, now);
           gain.gain.setValueAtTime(volume, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(ctx.destination);
           osc.start(now);
           osc.stop(now + duration);
-        } catch (e) {
-          // オーディオ再生エラーは無視
+        } catch (err) {
+          // 音声再生エラーは無視
         }
       }
 
       playCorrect() {
-        this.playTone(880, 0.09, "sine", 0.14, 0);
-        this.playTone(1318.5, 0.16, "sine", 0.14, 0.07);
+        this.playTone(660, 0.12, "triangle", 0.14, 0);
+        this.playTone(880, 0.18, "triangle", 0.14, 0.08);
       }
 
       playWrong() {
-        this.playTone(220, 0.16, "sawtooth", 0.10, 0);
-        this.playTone(165, 0.22, "sawtooth", 0.10, 0.10);
-      }
-
-      playStart() {
-        this.playTone(523.25, 0.08, "triangle", 0.12, 0);
-        this.playTone(659.25, 0.08, "triangle", 0.12, 0.07);
-        this.playTone(783.99, 0.15, "triangle", 0.12, 0.14);
+        this.playTone(220, 0.16, "sawtooth", 0.1, 0);
+        this.playTone(170, 0.24, "sawtooth", 0.1, 0.11);
       }
 
       playFinish() {
-        this.playTone(523.25, 0.1, "triangle", 0.12, 0);
-        this.playTone(659.25, 0.1, "triangle", 0.12, 0.09);
-        this.playTone(783.99, 0.1, "triangle", 0.12, 0.18);
-        this.playTone(1046.5, 0.3, "triangle", 0.14, 0.27);
+        this.playTone(523.25, 0.12, "triangle", 0.13, 0);
+        this.playTone(659.25, 0.12, "triangle", 0.13, 0.1);
+        this.playTone(783.99, 0.12, "triangle", 0.13, 0.2);
+        this.playTone(1046.5, 0.35, "triangle", 0.15, 0.3);
+      }
+
+      playClick() {
+        this.playTone(480, 0.05, "sine", 0.07, 0);
       }
     }
 
     const sound = new SoundManager();
 
     // =========================================================================
-    // 3. ゲーム状態管理
+    // 2. 問題データ（全50問：営業+ 9 / 営業- 9 / 投資+ 8 / 投資- 8 / 財務+ 8 / 財務- 8）
+    // =========================================================================
+    const QUESTIONS_BANK = [
+      // ■ 営業活動（＋）：9問
+      {
+        id: 1,
+        text: "減価償却費の計上（間接法）",
+        answer: "営業+",
+        explanation: "減価償却費は資金流出を伴わない非資金費用であるため、間接法では税金等調整前当期純利益に加算（営業＋）する。"
+      },
+      {
+        id: 2,
+        text: "のれん償却額の計上（間接法）",
+        answer: "営業+",
+        explanation: "のれん償却額も減価償却費と同様の非資金費用であるため、間接法では営業活動の区分で加算（営業＋）調整する。"
+      },
+      {
+        id: 3,
+        text: "貸倒引当金の増加（間接法）",
+        answer: "営業+",
+        explanation: "貸倒引当金の増加は資金流出を伴わない費用計上（繰入）を意味するため、間接法では加算（営業＋）調整する。"
+      },
+      {
+        id: 4,
+        text: "売上債権の減少（間接法）",
+        answer: "営業+",
+        explanation: "売上債権（売掛金・受取手形）の減少は、当期売上以上に現金回収が進んだことを意味するため、間接法では加算（営業＋）する。"
+      },
+      {
+        id: 5,
+        text: "棚卸資産の減少（間接法）",
+        answer: "営業+",
+        explanation: "棚卸資産の減少は、新たな仕入支出を抑えて在庫を現金化したことを意味するため、間接法では加算（営業＋）する。"
+      },
+      {
+        id: 6,
+        text: "仕入債務の増加（間接法）",
+        answer: "営業+",
+        explanation: "仕入債務（買掛金・支払手形）の増加は、仕入代金の支払を繰り延べて手元資金が留保されたことを意味するため、加算（営業＋）する。"
+      },
+      {
+        id: 7,
+        text: "固定資産売却損の計上（間接法）",
+        answer: "営業+",
+        explanation: "固定資産の売却は投資活動であり、損益計算書上で控除されている売却損の影響を取り消すため、営業活動で加算（営業＋）する。"
+      },
+      {
+        id: 8,
+        text: "持分法による投資損失の計上（間接法）",
+        answer: "営業+",
+        explanation: "持分法による投資損失は資金流出を伴わない非資金損益であるため、間接法では営業活動で加算（営業＋）調整する。"
+      },
+      {
+        id: 9,
+        text: "利息及び配当金の受取額（小計以下・第1法）",
+        answer: "営業+",
+        explanation: "第1法では受取利息・受取配当金は営業活動（小計欄の下）に区分され、現金の流入であるためプラス（営業＋）となる。"
+      },
+
+      // ■ 営業活動（－）：9問
+      {
+        id: 10,
+        text: "売上債権の増加（間接法）",
+        answer: "営業-",
+        explanation: "売上債権の増加は、売上計上されたものの現金未回収の分が増えたことを意味するため、間接法では減算（営業－）する。"
+      },
+      {
+        id: 11,
+        text: "棚卸資産の増加（間接法）",
+        answer: "営業-",
+        explanation: "棚卸資産の増加は、販売された分以上に在庫を仕入れて資金が寝ている状態を意味するため、間接法では減算（営業－）する。"
+      },
+      {
+        id: 12,
+        text: "仕入債務の減少（間接法）",
+        answer: "営業-",
+        explanation: "仕入債務の減少は、前期以前の買掛金等を当期に現金決済したことを意味するため、間接法では減算（営業－）する。"
+      },
+      {
+        id: 13,
+        text: "貸倒引当金の減少（間接法）",
+        answer: "営業-",
+        explanation: "貸倒引当金の戻入等による減少は資金流入を伴わない利益計上を意味するため、間接法では減算（営業－）調整する。"
+      },
+      {
+        id: 14,
+        text: "投資有価証券売却益の計上（間接法）",
+        answer: "営業-",
+        explanation: "投資有価証券の売却は投資活動であり、損益計算書上の売却益の重複・混入を除くため、営業活動で減算（営業－）する。"
+      },
+      {
+        id: 15,
+        text: "持分法による投資利益の計上（間接法）",
+        answer: "営業-",
+        explanation: "持分法による投資利益は現金の流入を伴わない評価益的性格を有するため、間接法では営業活動で減算（営業－）する。"
+      },
+      {
+        id: 16,
+        text: "利息の支払額（小計以下・第1法）",
+        answer: "営業-",
+        explanation: "第1法では支払利息は営業活動（小計欄の下）に区分され、現金の流出であるためマイナス（営業－）となる。"
+      },
+      {
+        id: 17,
+        text: "法人税等の支払額（小計以下）",
+        answer: "営業-",
+        explanation: "法人税等の支払額は各活動への配分が困難なため原則すべて営業活動（小計欄の下）に区分され、流出なのでマイナス（営業－）となる。"
+      },
+      {
+        id: 18,
+        text: "役員賞与の支払額",
+        answer: "営業-",
+        explanation: "役員賞与は職務執行の対価（人件費的性格）として営業活動に区分され、現金の支出であるためマイナス（営業－）となる。"
+      },
+
+      // ■ 投資活動（＋）：8問
+      {
+        id: 19,
+        text: "有形固定資産の売却による収入",
+        answer: "投資+",
+        explanation: "建物・機械装置等の有形固定資産の売却代金は、投資活動の回収としてプラス（投資＋）に区分される。"
+      },
+      {
+        id: 20,
+        text: "投資有価証券の売却・償還による収入",
+        answer: "投資+",
+        explanation: "売買目的以外の有価証券の売却・償還による対価の受取は、投資活動の収入としてプラス（投資＋）に区分される。"
+      },
+      {
+        id: 21,
+        text: "連結範囲の変更を伴う子会社株式の売却による収入",
+        answer: "投資+",
+        explanation: "支配喪失を伴う子会社株式の売却は事業投資の回収とみなされ、投資活動の収入（投資＋）に区分される。"
+      },
+      {
+        id: 22,
+        text: "預入期間3ヶ月超の定期預金の払戻による収入",
+        answer: "投資+",
+        explanation: "預入期間3ヶ月超の定期預金は現金同等物に該当せず、その払戻しは資金運用の回収としてプラス（投資＋）に区分される。"
+      },
+      {
+        id: 23,
+        text: "貸付金の回収による収入（一般事業会社）",
+        answer: "投資+",
+        explanation: "金融業以外の一般事業会社における貸付金の元本回収は、資金運用の回収として投資活動のプラス（投資＋）となる。"
+      },
+      {
+        id: 24,
+        text: "敷金・保証金の回収による収入",
+        answer: "投資+",
+        explanation: "退去等に伴う長期の敷金・保証金の返還受取は、投資活動の収入としてプラス（投資＋）に区分される。"
+      },
+      {
+        id: 25,
+        text: "事業譲渡による収入",
+        answer: "投資+",
+        explanation: "事業譲渡の対価の受取は、固定資産や子会社株式の売却と同様に事業投資の回収としてプラス（投資＋）に区分される。"
+      },
+      {
+        id: 26,
+        text: "連結範囲の変更を伴う子会社株式の取得による収入（子会社保有現金＞取得対価）",
+        answer: "投資+",
+        explanation: "新規連結子会社の取得は投資活動。子会社が保有していた現金同等物が取得対価を上回る場合、純額で収入（投資＋）として表示される。"
+      },
+
+      // ■ 投資活動（－）：8問
+      {
+        id: 27,
+        text: "有形固定資産の取得による支出",
+        answer: "投資-",
+        explanation: "建物・設備等の有形固定資産の購入支出は、投資活動の代表的なマイナス（投資－）項目である。"
+      },
+      {
+        id: 28,
+        text: "無形固定資産（ソフトウェア等）の取得による支出",
+        answer: "投資-",
+        explanation: "有形・無形を問わず固定資産の取得支出は投資活動に区分され、現金の流出なのでマイナス（投資－）となる。"
+      },
+      {
+        id: 29,
+        text: "投資有価証券の取得による支出",
+        answer: "投資-",
+        explanation: "その他有価証券や満期保有目的債券等の取得による資金流出は、投資活動のマイナス（投資－）に区分される。"
+      },
+      {
+        id: 30,
+        text: "連結範囲の変更を伴う子会社株式の取得による支出（取得対価＞子会社保有現金）",
+        answer: "投資-",
+        explanation: "支配獲得を伴う子会社株式の取得は事業投資に該当し、取得対価が子会社保有現金を上回るため純額で支出（投資－）となる。"
+      },
+      {
+        id: 31,
+        text: "預入期間3ヶ月超の定期預金の預入による支出",
+        answer: "投資-",
+        explanation: "現金同等物に含まれない3ヶ月超の定期預金への預入は、資金運用としての支出（投資－）に区分される。"
+      },
+      {
+        id: 32,
+        text: "関係会社への貸付けによる支出（一般事業会社）",
+        answer: "投資-",
+        explanation: "一般事業会社における貸付金の実行は資金運用にあたり、現金の流出であるため投資活動のマイナス（投資－）となる。"
+      },
+      {
+        id: 33,
+        text: "資産除去債務の履行による支出（有形固定資産の取得に準ずる処理）",
+        answer: "投資-",
+        explanation: "実務指針上、資産除去債務の履行支出を有形固定資産の取得・除却に準じて投資活動に区分する場合、現金の流出としてマイナス（投資－）となる。"
+      },
+      {
+        id: 34,
+        text: "事業譲受による支出",
+        answer: "投資-",
+        explanation: "他社からの事業の譲受に伴う対価の支払は、将来の収益獲得に向けた投資活動の支出（投資－）に区分される。"
+      },
+
+      // ■ 財務活動（＋）：8問
+      {
+        id: 35,
+        text: "短期借入金の純増加額",
+        answer: "財務+",
+        explanation: "短期借入金の借入が返済を上回る純増加額は、資金調達による流入として財務活動のプラス（財務＋）に区分される。"
+      },
+      {
+        id: 36,
+        text: "長期借入れによる収入",
+        answer: "財務+",
+        explanation: "金融機関等からの長期借入れによる資金調達は、財務活動の代表的なプラス（財務＋）項目である。"
+      },
+      {
+        id: 37,
+        text: "社債の発行による収入",
+        answer: "財務+",
+        explanation: "社債の発行による資金調達は財務活動に区分され、現金の流入であるためプラス（財務＋）となる。"
+      },
+      {
+        id: 38,
+        text: "株式の発行による収入（増資）",
+        answer: "財務+",
+        explanation: "新株発行による自己資本の調達は財務活動に区分され、現金の流入であるためプラス（財務＋）となる。"
+      },
+      {
+        id: 39,
+        text: "新株予約権の発行による収入",
+        answer: "財務+",
+        explanation: "新株予約権の発行は将来の株式発行に向けた資金調達活動であり、財務活動のプラス（財務＋）に区分される。"
+      },
+      {
+        id: 40,
+        text: "自己株式の処分（売却）による収入",
+        answer: "財務+",
+        explanation: "保有する自己株式の処分による対価の受取は、資本取引による資金流入として財務活動のプラス（財務＋）に区分される。"
+      },
+      {
+        id: 41,
+        text: "連結範囲の変更を伴わない子会社株式の一部売却による収入",
+        answer: "財務+",
+        explanation: "支配が継続する範囲での子会社株式の一部売却は非支配株主との資本取引とみなされ、財務活動のプラス（財務＋）となる。"
+      },
+      {
+        id: 42,
+        text: "非支配株主からの払込みによる収入",
+        answer: "財務+",
+        explanation: "子会社の増資等に伴う非支配株主からの払込みは、連結集団としての資金調達であり財務活動のプラス（財務＋）となる。"
+      },
+
+      // ■ 財務活動（－）：8問
+      {
+        id: 43,
+        text: "短期借入金の純減少額",
+        answer: "財務-",
+        explanation: "短期借入金の返済が借入を上回る純減少額は、資金の返済流出として財務活動のマイナス（財務－）に区分される。"
+      },
+      {
+        id: 44,
+        text: "長期借入金の返済による支出",
+        answer: "財務-",
+        explanation: "長期借入金の元本返済による現金流出は、財務活動のマイナス（財務－）に区分される。"
+      },
+      {
+        id: 45,
+        text: "社債の償還による支出",
+        answer: "財務-",
+        explanation: "自社発行社債の償還（元本返済）による支出は、財務活動のマイナス（財務－）に区分される。"
+      },
+      {
+        id: 46,
+        text: "自己株式の取得による支出",
+        answer: "財務-",
+        explanation: "自己株式の取得は株主への資本の払戻しとみなされ、現金の流出であるため財務活動のマイナス（財務－）となる。"
+      },
+      {
+        id: 47,
+        text: "親会社株主への配当金の支払額（第1法）",
+        answer: "財務-",
+        explanation: "株主への配当金の支払は第1法・第2法を問わず財務活動に区分され、現金の流出であるためマイナス（財務－）となる。"
+      },
+      {
+        id: 48,
+        text: "非支配株主への配当金の支払額",
+        answer: "財務-",
+        explanation: "非支配株主への配当金支払も連結集団の資本提供者への還元であり、財務活動のマイナス（財務－）に区分される。"
+      },
+      {
+        id: 49,
+        text: "ファイナンス・リース債務の返済による支出（元本部分）",
+        answer: "財務-",
+        explanation: "ファイナンス・リースは実質的に借入による資産購入とみなされ、リース債務の元本返済は財務活動のマイナス（財務－）となる。"
+      },
+      {
+        id: 50,
+        text: "連結範囲の変更を伴わない子会社株式の追加取得による支出",
+        answer: "財務-",
+        explanation: "支配獲得後の子会社株式の追加取得は非支配株主との資本取引とみなされ、投資活動ではなく財務活動のマイナス（財務－）となる。"
+      }
+    ];
+
+    // =========================================================================
+    // 3. 定数・メタデータ・プリセットランキング
+    // =========================================================================
+    const STORAGE_KEY = "cf_drop_ranking_6choice_v1";
+    const PLAYER_NAME_KEY = "cf_drop_player_name_v1";
+    const TOTAL_QUESTIONS = 10;
+    const PENALTY_SECONDS = 5.0;
+    const FEEDBACK_DURATION_MS = 800;
+
+    const PRESET_RANKINGS = [
+      { id: "preset-1", name: "監査法人エース", time: 24.80, correct: 10, diff: "hard" },
+      { id: "preset-2", name: "経理スペシャリスト", time: 33.50, correct: 10, diff: "normal" },
+      { id: "preset-3", name: "財務マネージャー", time: 44.20, correct: 9, diff: "normal" },
+      { id: "preset-4", name: "簿記1級チャレンジャー", time: 56.00, correct: 8, diff: "normal" },
+      { id: "preset-5", name: "経理ルーキー", time: 72.00, correct: 7, diff: "normal" }
+    ];
+
+    const CATEGORY_META = {
+      "営業+": { label: "営業 ＋", fullLabel: "営業活動（＋）", category: "営業", sign: "+", badgeClass: "bg-blue-500/25 text-blue-300 border-blue-400/50" },
+      "営業-": { label: "営業 －", fullLabel: "営業活動（－）", category: "営業", sign: "-", badgeClass: "bg-blue-900/60 text-blue-200 border-blue-700/80" },
+      "投資+": { label: "投資 ＋", fullLabel: "投資活動（＋）", category: "投資", sign: "+", badgeClass: "bg-emerald-500/25 text-emerald-300 border-emerald-400/50" },
+      "投資-": { label: "投資 －", fullLabel: "投資活動（－）", category: "投資", sign: "-", badgeClass: "bg-emerald-900/60 text-emerald-200 border-emerald-700/80" },
+      "財務+": { label: "財務 ＋", fullLabel: "財務活動（＋）", category: "財務", sign: "+", badgeClass: "bg-amber-500/25 text-amber-300 border-amber-400/50" },
+      "財務-": { label: "財務 －", fullLabel: "財務活動（－）", category: "財務", sign: "-", badgeClass: "bg-amber-900/60 text-amber-200 border-amber-700/80" }
+    };
+
+    // =========================================================================
+    // 4. ゲーム状態 & DOM参照
     // =========================================================================
     const state = {
-      screen: "start", // "start" | "play" | "result"
-      difficulty: "normal", // "normal" (8s) | "hard" (5s)
+      screen: "start",
+      difficulty: "normal",
       playerName: "ゲスト",
       questions: [],
       currentIndex: 0,
-      results: [], // { question, userAnswer, isCorrect, isTimeout, elapsedSec }
+      correctCount: 0,
       baseTimeSec: 0,
       penaltySec: 0,
-      correctCount: 0,
+      results: [],
+      questionStartTs: 0,
+      questionDurationSec: 10.0,
       isAcceptingInput: false,
-      questionStartTime: 0,
       rafId: null,
-      feedbackTimerId: null
+      feedbackTimerId: null,
+      resetConfirmPending: false
     };
 
-    // DOM要素キャッシュ
     const el = {
       screenStart: document.getElementById("screen-start"),
       screenPlay: document.getElementById("screen-play"),
@@ -911,127 +936,50 @@
       inputPlayerName: document.getElementById("input-player-name"),
       btnStartGame: document.getElementById("btn-start-game"),
       btnOpenRanking: document.getElementById("btn-open-ranking"),
-      btnCloseRanking: document.getElementById("btn-close-ranking"),
-      btnCloseRankingBottom: document.getElementById("btn-close-ranking-bottom"),
-      modalRankingList: document.getElementById("modal-ranking-list"),
 
-      hudQNum: document.getElementById("hud-q-num"),
-      hudTimer: document.getElementById("hud-timer"),
+      hudProgress: document.getElementById("hud-progress"),
       hudCorrect: document.getElementById("hud-correct"),
-      penaltyPopupContainer: document.getElementById("penalty-popup-container"),
+      hudTotalTime: document.getElementById("hud-total-time"),
+      hudPenaltyBadge: document.getElementById("hud-penalty-badge"),
       btnQuitGame: document.getElementById("btn-quit-game"),
-
-      playArea: document.getElementById("play-area"),
       questionTimeBar: document.getElementById("question-time-bar"),
+
+      dropZone: document.getElementById("drop-zone"),
       fallingCard: document.getElementById("falling-card"),
       fallingCardInner: document.getElementById("falling-card-inner"),
       cardRemainingSec: document.getElementById("card-remaining-sec"),
       cardQuestionText: document.getElementById("card-question-text"),
-      deadlineZone: document.getElementById("deadline-zone"),
+      penaltyFloatLayer: document.getElementById("penalty-float-layer"),
 
       feedbackOverlay: document.getElementById("feedback-overlay"),
       feedbackBox: document.getElementById("feedback-box"),
       feedbackIcon: document.getElementById("feedback-icon"),
       feedbackTitle: document.getElementById("feedback-title"),
       feedbackSub: document.getElementById("feedback-sub"),
-
-      answerBtns: document.querySelectorAll("[data-answer]"),
+      answerBtns: document.querySelectorAll("button[data-answer]"),
 
       resRankBadge: document.getElementById("res-rank-badge"),
       resDiffBadge: document.getElementById("res-diff-badge"),
       resGradeLetter: document.getElementById("res-grade-letter"),
       resGradeTitle: document.getElementById("res-grade-title"),
+      resPlayerName: document.getElementById("res-player-name"),
       resTotalTime: document.getElementById("res-total-time"),
-      resBaseTime: document.getElementById("res-base-time"),
+      resCorrectCount: document.getElementById("res-correct-count"),
       resPenaltyTime: document.getElementById("res-penalty-time"),
-      resAccuracy: document.getElementById("res-accuracy"),
-      resultRankingList: document.getElementById("result-ranking-list"),
       reviewList: document.getElementById("review-list"),
+      resultRankingList: document.getElementById("result-ranking-list"),
       btnRetryGame: document.getElementById("btn-retry-game"),
-      btnBackTitle: document.getElementById("btn-back-title")
+      btnBackHome: document.getElementById("btn-back-home"),
+
+      modalRankingList: document.getElementById("modal-ranking-list"),
+      btnCloseRanking: document.getElementById("btn-close-ranking"),
+      btnCloseRankingBottom: document.getElementById("btn-close-ranking-bottom"),
+      btnResetRanking: document.getElementById("btn-reset-ranking")
     };
 
     // =========================================================================
-    // 4. ランキング管理（localStorage）
+    // 5. ユーティリティ関数
     // =========================================================================
-    function loadRankings() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(PRESET_RANKINGS));
-          return [...PRESET_RANKINGS];
-        }
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed) || parsed.length === 0) {
-          return [...PRESET_RANKINGS];
-        }
-        return parsed;
-      } catch (e) {
-        return [...PRESET_RANKINGS];
-      }
-    }
-
-    function saveRankingEntry(entry) {
-      const rankings = loadRankings();
-      rankings.push(entry);
-      // タイム昇順でソート（同タイムなら正答数降順）
-      rankings.sort((a, b) => {
-        if (a.time !== b.time) return a.time - b.time;
-        return b.correct - a.correct;
-      });
-      const rankIndex = rankings.findIndex(r => r.id === entry.id);
-      const topRankings = rankings.slice(0, 20); // 上位20件を保持
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(topRankings));
-      } catch (e) {
-        // ストレージ容量制限等は無視
-      }
-      return { rank: rankIndex + 1, rankings: topRankings };
-    }
-
-    function renderRankingList(container, rankings, highlightId = null) {
-      container.innerHTML = "";
-      const top10 = rankings.slice(0, 10);
-      top10.forEach((item, idx) => {
-        const rank = idx + 1;
-        const isHighlight = highlightId && item.id === highlightId;
-        const row = document.createElement("div");
-        row.className = `flex items-center justify-between px-3.5 py-2.5 text-xs ${
-          isHighlight ? "bg-sky-500/20 border-l-4 border-l-sky-400" : ""
-        }`;
-
-        let rankBadgeClass = "bg-slate-800 text-slate-400";
-        if (rank === 1) rankBadgeClass = "bg-amber-400 text-slate-950";
-        else if (rank === 2) rankBadgeClass = "bg-slate-300 text-slate-950";
-        else if (rank === 3) rankBadgeClass = "bg-amber-700 text-amber-100";
-
-        const diffText = item.diff === "hard" ? "上級" : "標準";
-        const diffColor = item.diff === "hard" ? "text-rose-300 bg-rose-500/15" : "text-sky-300 bg-sky-500/15";
-
-        row.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-6 h-6 rounded-full ${rankBadgeClass} flex items-center justify-center font-black text-[11px] shrink-0">
-              ${rank}
-            </span>
-            <div class="min-w-0">
-              <div class="font-bold text-slate-100 truncate flex items-center gap-1.5">
-                <span>${escapeHtml(item.name)}</span>
-                ${isHighlight ? '<span class="px-1.5 py-0.5 rounded bg-sky-500 text-[9px] font-black text-white">YOU</span>' : ""}
-              </div>
-              <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span class="px-1.5 rounded ${diffColor} font-semibold">${diffText}</span>
-                <span>正答 ${item.correct}/10</span>
-              </div>
-            </div>
-          </div>
-          <div class="font-black text-sm tabular-nums ${isHighlight ? "text-sky-300" : "text-white"} shrink-0 ml-2">
-            ${item.time.toFixed(2)}<span class="text-[10px] font-semibold text-slate-400 ml-0.5">秒</span>
-          </div>
-        `;
-        container.appendChild(row);
-      });
-    }
-
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
@@ -1039,21 +987,6 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
-    }
-
-    // =========================================================================
-    // 5. 画面遷移・ユーティリティ
-    // =========================================================================
-    function showScreen(name) {
-      state.screen = name;
-      el.screenStart.classList.toggle("hidden", name !== "start");
-      el.screenStart.classList.toggle("flex", name === "start");
-
-      el.screenPlay.classList.toggle("hidden", name !== "play");
-      el.screenPlay.classList.toggle("flex", name === "play");
-
-      el.screenResult.classList.toggle("hidden", name !== "result");
-      el.screenResult.classList.toggle("flex", name === "result");
     }
 
     function shuffleArray(arr) {
@@ -1065,37 +998,180 @@
       return copy;
     }
 
-    function getFallDurationSec() {
-      return state.difficulty === "hard" ? 5.0 : 8.0;
+    function loadRankings() {
+      let userEntries = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            userEntries = parsed;
+          }
+        }
+      } catch (err) {
+        userEntries = [];
+      }
+
+      const merged = [...PRESET_RANKINGS, ...userEntries];
+      merged.sort((a, b) => a.time - b.time);
+      return merged;
+    }
+
+    function saveRankingEntry(entry) {
+      let userEntries = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            userEntries = parsed;
+          }
+        }
+      } catch (err) {
+        userEntries = [];
+      }
+
+      userEntries.push(entry);
+      // ユーザー記録は上位30件まで保持
+      userEntries.sort((a, b) => a.time - b.time);
+      userEntries = userEntries.slice(0, 30);
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(userEntries));
+      } catch (err) {
+        // ストレージ書き込み失敗時は無視
+      }
+
+      const allRankings = [...PRESET_RANKINGS, ...userEntries].sort((a, b) => a.time - b.time);
+      const rankIndex = allRankings.findIndex((item) => item.id === entry.id);
+      return {
+        rank: rankIndex >= 0 ? rankIndex + 1 : allRankings.length,
+        rankings: allRankings.slice(0, 10)
+      };
+    }
+
+    function renderRankingList(container, rankings, highlightId = null) {
+      container.innerHTML = "";
+      const top10 = rankings.slice(0, 10);
+
+      top10.forEach((entry, index) => {
+        const rankNum = index + 1;
+        const isCurrent = highlightId && entry.id === highlightId;
+        const rankColor =
+          rankNum === 1 ? "text-amber-300 bg-amber-500/20 border-amber-400/40" :
+          rankNum === 2 ? "text-slate-200 bg-slate-400/20 border-slate-300/40" :
+          rankNum === 3 ? "text-orange-300 bg-orange-500/20 border-orange-400/40" :
+          "text-slate-400 bg-slate-800 border-slate-700";
+
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${
+          isCurrent
+            ? "bg-sky-500/15 border-sky-400/60 shadow-sm shadow-sky-900/40"
+            : "bg-slate-800/60 border-slate-800"
+        }`;
+
+        const diffTag = entry.diff === "hard"
+          ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">上級</span>`
+          : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 font-bold">標準</span>`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg border flex items-center justify-center font-black text-[11px] shrink-0 ${rankColor}">
+              ${rankNum}
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate flex items-center gap-1.5">
+                <span>${escapeHtml(entry.name)}</span>
+                ${isCurrent ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 font-black">YOU</span>` : ""}
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                ${diffTag}
+                <span>正解 ${entry.correct}/${TOTAL_QUESTIONS}</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0 ml-2">
+            <div class="font-black text-sm text-sky-300 tabular-nums">${Number(entry.time).toFixed(2)}s</div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
     }
 
     // =========================================================================
-    // 6. ゲームロジック（開始・落下ループ・回答判定・終了）
+    // 6. 画面遷移・ゲーム進行
     // =========================================================================
-    function startGame() {
-      sound.playStart();
-      const rawName = el.inputPlayerName.value.trim();
-      state.playerName = rawName || "ゲスト";
+    function showScreen(name) {
+      state.screen = name;
+      el.screenStart.classList.add("hidden");
+      el.screenStart.classList.remove("flex");
+      el.screenPlay.classList.add("hidden");
+      el.screenPlay.classList.remove("flex");
+      el.screenResult.classList.add("hidden");
+      el.screenResult.classList.remove("flex");
 
-      // 全50問からランダムに10問抽出
+      if (name === "start") {
+        el.screenStart.classList.remove("hidden");
+        el.screenStart.classList.add("flex");
+      } else if (name === "play") {
+        el.screenPlay.classList.remove("hidden");
+        el.screenPlay.classList.add("flex");
+      } else if (name === "result") {
+        el.screenResult.classList.remove("hidden");
+        el.screenResult.classList.add("flex");
+        el.screenResult.scrollTop = 0;
+      }
+    }
+
+    function stopTimers() {
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      if (state.feedbackTimerId !== null) {
+        clearTimeout(state.feedbackTimerId);
+        state.feedbackTimerId = null;
+      }
+    }
+
+    function getFallDurationSec() {
+      // 終盤に向けて少しずつスピードアップ（1問目〜10問目）
+      if (state.difficulty === "hard") {
+        return Math.max(4.5, 7.0 - state.currentIndex * 0.25);
+      }
+      return Math.max(7.0, 10.0 - state.currentIndex * 0.3);
+    }
+
+    function startGame() {
+      stopTimers();
+      sound.playClick();
+
+      const inputName = el.inputPlayerName.value.trim();
+      state.playerName = inputName || "ゲスト";
+      try {
+        if (inputName) {
+          localStorage.setItem(PLAYER_NAME_KEY, inputName);
+        }
+      } catch (err) {
+        // 無視
+      }
+
+      // 全50問からランダムに10問選出
       state.questions = shuffleArray(QUESTIONS_BANK).slice(0, TOTAL_QUESTIONS);
       state.currentIndex = 0;
-      state.results = [];
+      state.correctCount = 0;
       state.baseTimeSec = 0;
       state.penaltySec = 0;
-      state.correctCount = 0;
+      state.results = [];
       state.isAcceptingInput = false;
 
-      el.hudCorrect.textContent = "0";
-      el.hudTimer.innerHTML = `0.00<span class="text-xs font-bold text-slate-400 ml-0.5">s</span>`;
       el.feedbackOverlay.classList.add("hidden");
+      el.hudCorrect.textContent = "0";
+      el.hudTotalTime.textContent = "0.00s";
+      el.hudPenaltyBadge.classList.add("hidden");
 
       showScreen("play");
-
-      // レイアウト確定後に1問目を開始
-      requestAnimationFrame(() => {
-        loadNextQuestion();
-      });
+      loadNextQuestion();
     }
 
     function loadNextQuestion() {
@@ -1105,110 +1181,153 @@
       }
 
       const q = state.questions[state.currentIndex];
-      el.hudQNum.textContent = String(state.currentIndex + 1);
-      el.cardQuestionText.textContent = q.text;
-
-      // カードの見た目をリセット
-      el.fallingCard.style.transform = `translateY(14px)`;
-      el.fallingCardInner.className = "rounded-2xl bg-slate-800/95 border-2 border-sky-400/70 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm transition-colors duration-150";
-      el.questionTimeBar.style.width = "100%";
-      el.questionTimeBar.className = "h-full bg-sky-400 transition-colors duration-150";
-      el.cardRemainingSec.className = "text-xs font-extrabold text-sky-300 tabular-nums";
-
-      state.questionStartTime = performance.now();
+      state.questionDurationSec = getFallDurationSec();
+      state.questionStartTs = performance.now();
       state.isAcceptingInput = true;
 
-      if (state.rafId) cancelAnimationFrame(state.rafId);
-      state.rafId = requestAnimationFrame(gameLoop);
+      el.hudProgress.textContent = `${state.currentIndex + 1} / ${TOTAL_QUESTIONS}`;
+      el.cardQuestionText.textContent = q.text;
+      el.cardRemainingSec.textContent = `${state.questionDurationSec.toFixed(1)}s`;
+      el.cardRemainingSec.className = "text-xs font-extrabold text-sky-300 tabular-nums";
+      el.questionTimeBar.style.width = "100%";
+      el.questionTimeBar.className = "h-full bg-sky-400 transition-colors duration-150";
+      el.fallingCardInner.className = "rounded-2xl bg-slate-800/95 border-2 border-sky-400/70 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm";
+      el.fallingCard.style.transform = "translateY(8px)";
+
+      startDropLoop();
     }
 
-    function gameLoop(now) {
-      if (!state.isAcceptingInput || state.screen !== "play") return;
-
-      const durationSec = getFallDurationSec();
-      const elapsedSec = (now - state.questionStartTime) / 1000;
-      const remainingSec = Math.max(0, durationSec - elapsedSec);
-      const progress = Math.min(1, elapsedSec / durationSec);
-
-      // リアルタイム経過タイマー更新
-      const currentTotal = state.baseTimeSec + elapsedSec + state.penaltySec;
-      el.hudTimer.innerHTML = `${currentTotal.toFixed(2)}<span class="text-xs font-bold text-slate-400 ml-0.5">s</span>`;
-
-      // プログレスバー＆残り秒数更新
-      const remainPct = Math.max(0, (1 - progress) * 100);
-      el.questionTimeBar.style.width = `${remainPct}%`;
-      el.cardRemainingSec.textContent = `${remainingSec.toFixed(1)}s`;
-
-      // 落下位置計算（プレイエリア上部14px 〜 デッドライン直前）
-      const areaHeight = el.playArea.clientHeight;
-      const cardHeight = el.fallingCard.offsetHeight;
-      const deadlineHeight = el.deadlineZone.offsetHeight;
-      const startY = 14;
-      const endY = Math.max(startY + 20, areaHeight - deadlineHeight - cardHeight);
-      const currentY = startY + (endY - startY) * progress;
-
-      el.fallingCard.style.transform = `translateY(${currentY}px)`;
-
-      // 残り時間に応じた警告色変化
-      if (remainPct <= 25) {
-        el.questionTimeBar.className = "h-full bg-rose-500 transition-colors duration-150";
-        el.cardRemainingSec.className = "text-xs font-extrabold text-rose-400 tabular-nums";
-        el.fallingCardInner.className = "rounded-2xl bg-rose-950/90 border-2 border-rose-500 shadow-2xl shadow-rose-900/50 p-4 backdrop-blur-sm card-danger-shake";
-      } else if (remainPct <= 50) {
-        el.questionTimeBar.className = "h-full bg-amber-400 transition-colors duration-150";
-        el.cardRemainingSec.className = "text-xs font-extrabold text-amber-300 tabular-nums";
-        el.fallingCardInner.className = "rounded-2xl bg-slate-800/95 border-2 border-amber-400/80 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm";
+    function startDropLoop() {
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
       }
 
-      // 時間切れ判定
-      if (progress >= 1) {
-        handleAnswer(null, true);
-        return;
-      }
+      const tick = (now) => {
+        if (!state.isAcceptingInput || state.screen !== "play") return;
 
-      state.rafId = requestAnimationFrame(gameLoop);
+        const elapsedSec = (now - state.questionStartTs) / 1000;
+        const remainingSec = Math.max(0, state.questionDurationSec - elapsedSec);
+        const progress = Math.min(1, elapsedSec / state.questionDurationSec);
+        const remainPct = Math.max(0, (1 - progress) * 100);
+
+        // HUDのリアルタイムタイム更新
+        const currentTotal = state.baseTimeSec + elapsedSec + state.penaltySec;
+        el.hudTotalTime.textContent = `${currentTotal.toFixed(2)}s`;
+        el.cardRemainingSec.textContent = `${remainingSec.toFixed(1)}s`;
+        el.questionTimeBar.style.width = `${remainPct}%`;
+
+        // カードのY座標計算（タイムアップライン直前まで落下）
+        const zoneHeight = el.dropZone.clientHeight;
+        const cardHeight = el.fallingCard.offsetHeight || 110;
+        const topMargin = 8;
+        const bottomSafe = 44; // タイムアップライン高さ
+        const maxTravel = Math.max(20, zoneHeight - cardHeight - bottomSafe - topMargin);
+        const currentY = topMargin + maxTravel * progress;
+        el.fallingCard.style.transform = `translateY(${currentY}px)`;
+
+        // 残り時間に応じた警告色変化（残り3秒以下で警告色＋微振動）
+        if (remainingSec <= 3.0) {
+          el.questionTimeBar.className = "h-full bg-rose-500 transition-colors duration-150";
+          el.cardRemainingSec.className = "text-xs font-extrabold text-rose-400 tabular-nums";
+          el.fallingCardInner.className = "rounded-2xl bg-rose-950/90 border-2 border-rose-500 shadow-2xl shadow-rose-900/50 p-4 backdrop-blur-sm card-danger-shake";
+        } else if (remainPct <= 50) {
+          el.questionTimeBar.className = "h-full bg-amber-400 transition-colors duration-150";
+          el.cardRemainingSec.className = "text-xs font-extrabold text-amber-300 tabular-nums";
+          el.fallingCardInner.className = "rounded-2xl bg-slate-800/95 border-2 border-amber-400/80 shadow-2xl shadow-black/50 p-4 backdrop-blur-sm";
+        }
+
+        if (elapsedSec >= state.questionDurationSec) {
+          handleAnswer(null, true);
+          return;
+        }
+
+        state.rafId = requestAnimationFrame(tick);
+      };
+
+      state.rafId = requestAnimationFrame(tick);
     }
 
-    function handleAnswer(selectedCategory, isTimeout = false) {
+    function showPenaltyFloat() {
+      const tag = document.createElement("div");
+      tag.className = "animate-float-penalty absolute left-1/2 top-1/2 text-2xl font-black text-rose-400 drop-shadow-[0_2px_8px_rgba(244,63,94,0.8)]";
+      tag.textContent = `+${PENALTY_SECONDS.toFixed(2)}s`;
+      el.penaltyFloatLayer.appendChild(tag);
+      setTimeout(() => {
+        tag.remove();
+      }, 900);
+    }
+
+    function showFeedbackOverlay(isCorrect, isTimeout, userAnswer, correctAnswer) {
+      const correctMeta = CATEGORY_META[correctAnswer];
+      const userMeta = userAnswer ? CATEGORY_META[userAnswer] : null;
+      const isSignOnlyWrong = !isTimeout && !isCorrect && userMeta && userMeta.category === correctMeta.category;
+
+      if (isCorrect) {
+        el.feedbackBox.className = "animate-pop-in w-full max-w-[320px] rounded-2xl p-5 text-center border-2 border-emerald-400 bg-emerald-950/90 text-emerald-100 shadow-2xl shadow-emerald-900/50";
+        el.feedbackIcon.textContent = "✓";
+        el.feedbackIcon.className = "text-5xl font-black text-emerald-400 leading-none mb-1";
+        el.feedbackTitle.textContent = "NICE! 正解！";
+        el.feedbackSub.innerHTML = `<span class="inline-block mt-1 px-2.5 py-0.5 rounded-md border text-xs font-bold ${correctMeta.badgeClass}">${correctMeta.fullLabel}</span>`;
+      } else if (isSignOnlyWrong) {
+        el.feedbackBox.className = "animate-pop-in w-full max-w-[320px] rounded-2xl p-5 text-center border-2 border-amber-400 bg-amber-950/95 text-amber-100 shadow-2xl shadow-amber-900/50";
+        el.feedbackIcon.textContent = "△";
+        el.feedbackIcon.className = "text-5xl font-black text-amber-400 leading-none mb-1";
+        el.feedbackTitle.textContent = "惜しい！符号が逆！";
+        el.feedbackSub.innerHTML = `<div class="text-rose-300 font-black mb-1.5">+${PENALTY_SECONDS.toFixed(2)}s ペナルティ</div><span class="inline-block px-2.5 py-0.5 rounded-md border text-xs font-bold ${correctMeta.badgeClass}">正解：${correctMeta.fullLabel}</span>`;
+      } else {
+        el.feedbackBox.className = "animate-pop-in w-full max-w-[320px] rounded-2xl p-5 text-center border-2 border-rose-500 bg-rose-950/95 text-rose-100 shadow-2xl shadow-rose-900/50";
+        el.feedbackIcon.textContent = "×";
+        el.feedbackIcon.className = "text-5xl font-black text-rose-400 leading-none mb-1";
+        el.feedbackTitle.textContent = isTimeout ? "TIME UP!" : "不正解！";
+        el.feedbackSub.innerHTML = `<div class="text-rose-300 font-black mb-1.5">+${PENALTY_SECONDS.toFixed(2)}s ペナルティ</div><span class="inline-block px-2.5 py-0.5 rounded-md border text-xs font-bold ${correctMeta.badgeClass}">正解：${correctMeta.fullLabel}</span>`;
+      }
+      el.feedbackOverlay.classList.remove("hidden");
+    }
+
+    function handleAnswer(selectedCategory, isTimeout) {
       if (!state.isAcceptingInput) return;
       state.isAcceptingInput = false;
-      if (state.rafId) cancelAnimationFrame(state.rafId);
 
-      const durationSec = getFallDurationSec();
-      const elapsedSec = isTimeout
-        ? durationSec
-        : Math.min(durationSec, (performance.now() - state.questionStartTime) / 1000);
-
-      state.baseTimeSec += elapsedSec;
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
 
       const q = state.questions[state.currentIndex];
+      const elapsedSec = isTimeout
+        ? state.questionDurationSec
+        : Math.min(state.questionDurationSec, (performance.now() - state.questionStartTs) / 1000);
+
+      state.baseTimeSec += elapsedSec;
       const isCorrect = !isTimeout && selectedCategory === q.answer;
 
       if (isCorrect) {
         state.correctCount++;
-        el.hudCorrect.textContent = String(state.correctCount);
         sound.playCorrect();
       } else {
         state.penaltySec += PENALTY_SECONDS;
         sound.playWrong();
-        triggerPenaltyEffect();
+        showPenaltyFloat();
       }
 
-      // タイマー表示を確定値に更新
-      const updatedTotal = state.baseTimeSec + state.penaltySec;
-      el.hudTimer.innerHTML = `${updatedTotal.toFixed(2)}<span class="text-xs font-bold text-slate-400 ml-0.5">s</span>`;
-
-      // 回答履歴を保存
       state.results.push({
         question: q,
         userAnswer: selectedCategory,
-        isCorrect,
         isTimeout,
+        isCorrect,
         elapsedSec
       });
 
+      // HUD更新
+      el.hudCorrect.textContent = String(state.correctCount);
+      el.hudTotalTime.textContent = `${(state.baseTimeSec + state.penaltySec).toFixed(2)}s`;
+      if (state.penaltySec > 0) {
+        el.hudPenaltyBadge.textContent = `+${state.penaltySec.toFixed(0)}s`;
+        el.hudPenaltyBadge.classList.remove("hidden");
+      }
+
       // フィードバック表示
-      showFeedbackOverlay(isCorrect, isTimeout, q.answer);
+      showFeedbackOverlay(isCorrect, isTimeout, selectedCategory, q.answer);
 
       state.currentIndex++;
       state.feedbackTimerId = setTimeout(() => {
@@ -1217,104 +1336,35 @@
       }, FEEDBACK_DURATION_MS);
     }
 
-    function triggerPenaltyEffect() {
-      el.hudTimer.classList.remove("animate-penalty-flash");
-      void el.hudTimer.offsetWidth; // リフロー強制
-      el.hudTimer.classList.add("animate-penalty-flash");
-
-      const pop = document.createElement("span");
-      pop.className = "inline-block text-xs font-black text-rose-400 animate-float-up";
-      pop.textContent = `+${PENALTY_SECONDS.toFixed(2)}s`;
-      el.penaltyPopupContainer.appendChild(pop);
-      setTimeout(() => pop.remove(), 850);
-    }
-
-    function showFeedbackOverlay(isCorrect, isTimeout, correctAnswer) {
-      const correctLabel = CATEGORY_META[correctAnswer].label;
-      if (isCorrect) {
-        el.feedbackBox.className = "animate-pop-in w-full max-w-[320px] rounded-2xl p-5 text-center border-2 border-emerald-400 bg-emerald-950/90 text-emerald-100 shadow-2xl shadow-emerald-900/50";
-        el.feedbackIcon.textContent = "○";
-        el.feedbackIcon.className = "text-5xl font-black text-emerald-400 leading-none mb-1";
-        el.feedbackTitle.textContent = "正解！";
-        el.feedbackSub.textContent = `【${correctLabel}】`;
-      } else {
-        el.feedbackBox.className = "animate-pop-in w-full max-w-[320px] rounded-2xl p-5 text-center border-2 border-rose-500 bg-rose-950/95 text-rose-100 shadow-2xl shadow-rose-900/50";
-        el.feedbackIcon.textContent = "×";
-        el.feedbackIcon.className = "text-5xl font-black text-rose-400 leading-none mb-1";
-        el.feedbackTitle.textContent = isTimeout ? "時間切れ！" : "不正解";
-        el.feedbackSub.textContent = `正解：${correctLabel}（+${PENALTY_SECONDS.toFixed(1)}s）`;
-      }
-      el.feedbackOverlay.classList.remove("hidden");
-    }
-
-    function quitGame() {
-      state.isAcceptingInput = false;
-      if (state.rafId) cancelAnimationFrame(state.rafId);
-      if (state.feedbackTimerId) clearTimeout(state.feedbackTimerId);
-      el.feedbackOverlay.classList.add("hidden");
-      showScreen("start");
-    }
-
+    // =========================================================================
+    // 7. リザルト・振り返り表示
+    // =========================================================================
     function getGrade(totalTime, correctCount) {
-      if (totalTime < 25.0 && correctCount >= 9) {
+      if (totalTime < 32.0 && correctCount >= 9) {
         return { letter: "S", title: "会計士レベル", gradient: "from-amber-300 via-yellow-400 to-amber-500" };
       }
-      if (totalTime < 38.0 && correctCount >= 8) {
+      if (totalTime < 48.0 && correctCount >= 8) {
         return { letter: "A", title: "経理部長レベル", gradient: "from-sky-300 via-blue-400 to-indigo-500" };
       }
-      if (totalTime < 55.0) {
+      if (totalTime < 68.0) {
         return { letter: "B", title: "簿記1級レベル", gradient: "from-emerald-300 via-emerald-400 to-teal-500" };
       }
       return { letter: "C", title: "研修生レベル", gradient: "from-slate-300 via-slate-400 to-slate-500" };
     }
 
-    function finishGame() {
-      sound.playFinish();
-      const totalTime = Number((state.baseTimeSec + state.penaltySec).toFixed(2));
-      const entryId = `run-${Date.now()}`;
-      const newEntry = {
-        id: entryId,
-        name: state.playerName,
-        time: totalTime,
-        correct: state.correctCount,
-        diff: state.difficulty
-      };
-
-      const { rank, rankings } = saveRankingEntry(newEntry);
-      const grade = getGrade(totalTime, state.correctCount);
-
-      // リザルト表示更新
-      el.resRankBadge.textContent = `総合 第${rank}位！`;
-      el.resDiffBadge.textContent = state.difficulty === "hard" ? "上級（5秒/問）" : "標準（8秒/問）";
-      el.resGradeLetter.textContent = grade.letter;
-      el.resGradeLetter.className = `text-5xl font-black bg-clip-text text-transparent bg-gradient-to-b ${grade.gradient} leading-none`;
-      el.resGradeTitle.textContent = grade.title;
-
-      el.resTotalTime.innerHTML = `${totalTime.toFixed(2)}<span class="text-sm text-slate-400 ml-1">秒</span>`;
-      el.resBaseTime.textContent = `${state.baseTimeSec.toFixed(2)}s`;
-      el.resPenaltyTime.textContent = `${state.penaltySec.toFixed(2)}s`;
-      const accPct = Math.round((state.correctCount / TOTAL_QUESTIONS) * 100);
-      el.resAccuracy.textContent = `${state.correctCount} / ${TOTAL_QUESTIONS}問 (${accPct}%)`;
-
-      // ランキング描画
-      renderRankingList(el.resultRankingList, rankings, entryId);
-
-      // 10問振り返り・解説描画
-      renderReviewList();
-
-      showScreen("result");
-      el.screenResult.scrollTop = 0;
-    }
-
     function renderReviewList() {
       el.reviewList.innerHTML = "";
+
       state.results.forEach((res, idx) => {
         const q = res.question;
         const isWrong = !res.isCorrect;
         const correctMeta = CATEGORY_META[q.answer];
-        const userAnswerLabel = res.isTimeout
-          ? "時間切れ"
-          : (res.userAnswer ? CATEGORY_META[res.userAnswer].label : "-");
+        const userMeta = res.userAnswer ? CATEGORY_META[res.userAnswer] : null;
+        const userAnswerBadge = res.isTimeout
+          ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">あなた：時間切れ</span>`
+          : (userMeta
+              ? `<span class="px-2 py-0.5 rounded-md border font-semibold ${userMeta.badgeClass}">あなた：${userMeta.label}</span>`
+              : "");
 
         const item = document.createElement("div");
         item.className = `rounded-2xl border overflow-hidden transition ${
@@ -1343,16 +1393,16 @@
                 <span class="px-2 py-0.5 rounded-md border font-bold ${correctMeta.badgeClass}">
                   正解：${correctMeta.label}
                 </span>
-                ${isWrong ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">あなた：${userAnswerLabel}</span>` : ""}
+                ${isWrong ? userAnswerBadge : ""}
               </div>
             </div>
             <svg class="review-chevron w-4 h-4 text-slate-400 shrink-0 mt-1 transition-transform duration-200 ${defaultOpen ? "rotate-180" : ""}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
-          <div class="review-body ${defaultOpen ? "" : "hidden"} px-3.5 pb-3.5 pt-0">
-            <div class="rounded-xl bg-slate-950/60 border border-slate-800/80 p-3 text-xs text-slate-300 leading-relaxed">
-              <span class="font-bold text-sky-400 mr-1">【解説】</span>${escapeHtml(q.explanation)}
+          <div class="review-body px-3.5 pb-3.5 pt-0 text-[11px] leading-relaxed text-slate-300 ${defaultOpen ? "" : "hidden"}">
+            <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+              <span class="font-bold text-sky-300">解説：</span>${escapeHtml(q.explanation)}
             </div>
           </div>
         `;
@@ -1369,82 +1419,180 @@
       });
     }
 
+    function finishGame() {
+      stopTimers();
+      sound.playFinish();
+
+      const totalTime = Number((state.baseTimeSec + state.penaltySec).toFixed(2));
+      const entryId = `run-${Date.now()}`;
+      const newEntry = {
+        id: entryId,
+        name: state.playerName,
+        time: totalTime,
+        correct: state.correctCount,
+        diff: state.difficulty
+      };
+
+      const { rank, rankings } = saveRankingEntry(newEntry);
+      const grade = getGrade(totalTime, state.correctCount);
+
+      // リザルト表示更新
+      el.resRankBadge.textContent = `総合 第${rank}位！`;
+      el.resDiffBadge.textContent = state.difficulty === "hard" ? "上級（7s→4.8s）" : "標準（10s→7.3s）";
+      el.resGradeLetter.textContent = grade.letter;
+      el.resGradeLetter.className = `text-6xl font-black leading-none bg-gradient-to-b ${grade.gradient} bg-clip-text text-transparent`;
+      el.resGradeTitle.textContent = grade.title;
+      el.resPlayerName.textContent = state.playerName;
+
+      el.resTotalTime.textContent = `${totalTime.toFixed(2)}s`;
+      el.resCorrectCount.textContent = `${state.correctCount} / ${TOTAL_QUESTIONS}`;
+      el.resPenaltyTime.textContent = `+${state.penaltySec.toFixed(2)}s`;
+
+      renderReviewList();
+      renderRankingList(el.resultRankingList, rankings, entryId);
+      showScreen("result");
+    }
+
     // =========================================================================
-    // 7. イベントリスナー設定
+    // 8. イベントリスナー設定 & 初期化
     // =========================================================================
-    // サウンドON/OFF
+    function setDifficultyUI(diff) {
+      state.difficulty = diff;
+      el.diffBtns.forEach((btn) => {
+        const isSelected = btn.dataset.diff === diff;
+        if (isSelected) {
+          btn.className = "diff-btn rounded-xl p-2.5 border-2 border-sky-500 bg-sky-500/15 text-left transition";
+        } else {
+          btn.className = "diff-btn rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/60 text-left transition";
+        }
+      });
+    }
+
+    function openRankingModal() {
+      sound.playClick();
+      state.resetConfirmPending = false;
+      el.btnResetRanking.textContent = "自分の記録をリセット";
+      el.btnResetRanking.className = "text-[11px] font-bold text-slate-400 hover:text-rose-400 transition";
+      renderRankingList(el.modalRankingList, loadRankings());
+      el.modalRanking.classList.remove("hidden");
+    }
+
+    function closeRankingModal() {
+      el.modalRanking.classList.add("hidden");
+    }
+
+    // サウンド切替
     el.btnSoundToggle.addEventListener("click", () => {
       sound.enabled = !sound.enabled;
       el.iconSoundOn.classList.toggle("hidden", !sound.enabled);
       el.iconSoundOff.classList.toggle("hidden", sound.enabled);
-      if (sound.enabled) sound.playTone(660, 0.08, "sine", 0.1);
+      if (sound.enabled) {
+        sound.playClick();
+      }
     });
 
-    // 難易度選択
-    el.diffBtns.forEach(btn => {
+    // 難易度切替
+    el.diffBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.difficulty = btn.dataset.diff;
-        el.diffBtns.forEach(b => {
-          const active = b.dataset.diff === state.difficulty;
-          if (active) {
-            b.className = "diff-btn rounded-xl p-2.5 border-2 border-sky-500 bg-sky-500/15 text-left transition";
-          } else {
-            b.className = "diff-btn rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/60 text-left transition";
-          }
-        });
+        sound.playClick();
+        setDifficultyUI(btn.dataset.diff);
       });
     });
 
-    // ゲーム開始・リトライ・戻る
+    // ゲーム開始・再挑戦・ホーム復帰
     el.btnStartGame.addEventListener("click", startGame);
     el.btnRetryGame.addEventListener("click", startGame);
-    el.btnBackTitle.addEventListener("click", () => showScreen("start"));
-    el.btnQuitGame.addEventListener("click", quitGame);
-
-    // ランキングモーダル開閉
-    el.btnOpenRanking.addEventListener("click", () => {
-      renderRankingList(el.modalRankingList, loadRankings());
-      el.modalRanking.classList.remove("hidden");
+    el.btnBackHome.addEventListener("click", () => {
+      sound.playClick();
+      showScreen("start");
     });
-    const closeRankingModal = () => el.modalRanking.classList.add("hidden");
+    el.btnQuitGame.addEventListener("click", () => {
+      stopTimers();
+      state.isAcceptingInput = false;
+      el.feedbackOverlay.classList.add("hidden");
+      showScreen("start");
+    });
+
+    // ランキングモーダル操作
+    el.btnOpenRanking.addEventListener("click", openRankingModal);
     el.btnCloseRanking.addEventListener("click", closeRankingModal);
     el.btnCloseRankingBottom.addEventListener("click", closeRankingModal);
     el.modalRanking.addEventListener("click", (e) => {
-      if (e.target === el.modalRanking) closeRankingModal();
+      if (e.target === el.modalRanking) {
+        closeRankingModal();
+      }
     });
 
-    // 3区分回答ボタン
-    el.answerBtns.forEach(btn => {
+    // インライン2段階リセット（confirm不使用）
+    el.btnResetRanking.addEventListener("click", () => {
+      if (!state.resetConfirmPending) {
+        state.resetConfirmPending = true;
+        el.btnResetRanking.textContent = "もう一度押すとリセット確定";
+        el.btnResetRanking.className = "text-[11px] font-black text-rose-400 underline transition";
+        return;
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        // 無視
+      }
+      state.resetConfirmPending = false;
+      el.btnResetRanking.textContent = "リセットしました";
+      el.btnResetRanking.className = "text-[11px] font-bold text-emerald-400 transition";
+      renderRankingList(el.modalRankingList, loadRankings());
+    });
+
+    // 6択回答ボタン
+    el.answerBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         handleAnswer(btn.dataset.answer, false);
       });
     });
 
-    // キーボードショートカット（1/2/3 または ←/↓/→）
+    // キーボードショートカット（Q/W/E, A/S/D または 1〜6）
     window.addEventListener("keydown", (e) => {
       if (state.screen !== "play" || !state.isAcceptingInput) return;
 
-      let targetBtn = null;
-      let category = null;
+      const key = e.key.toLowerCase();
+      const keyMap = {
+        "q": { answer: "営業+", btnId: "btn-ans-op-plus" },
+        "1": { answer: "営業+", btnId: "btn-ans-op-plus" },
+        "w": { answer: "投資+", btnId: "btn-ans-inv-plus" },
+        "2": { answer: "投資+", btnId: "btn-ans-inv-plus" },
+        "e": { answer: "財務+", btnId: "btn-ans-fin-plus" },
+        "3": { answer: "財務+", btnId: "btn-ans-fin-plus" },
+        "a": { answer: "営業-", btnId: "btn-ans-op-minus" },
+        "4": { answer: "営業-", btnId: "btn-ans-op-minus" },
+        "s": { answer: "投資-", btnId: "btn-ans-inv-minus" },
+        "5": { answer: "投資-", btnId: "btn-ans-inv-minus" },
+        "d": { answer: "財務-", btnId: "btn-ans-fin-minus" },
+        "6": { answer: "財務-", btnId: "btn-ans-fin-minus" }
+      };
 
-      if (e.key === "1" || e.key === "ArrowLeft") {
-        category = "営業";
-        targetBtn = document.getElementById("btn-ans-operating");
-      } else if (e.key === "2" || e.key === "ArrowDown") {
-        category = "投資";
-        targetBtn = document.getElementById("btn-ans-investing");
-      } else if (e.key === "3" || e.key === "ArrowRight") {
-        category = "財務";
-        targetBtn = document.getElementById("btn-ans-financing");
-      }
-
-      if (category && targetBtn) {
+      const mapped = keyMap[key];
+      if (mapped) {
+        const targetBtn = document.getElementById(mapped.btnId);
         e.preventDefault();
-        targetBtn.classList.add("pressed");
-        setTimeout(() => targetBtn.classList.remove("pressed"), 120);
-        handleAnswer(category, false);
+        if (targetBtn) {
+          targetBtn.classList.add("pressed");
+          setTimeout(() => targetBtn.classList.remove("pressed"), 120);
+        }
+        handleAnswer(mapped.answer, false);
       }
     });
+
+    // 初期化（保存済みプレイヤー名の復元）
+    (function init() {
+      try {
+        const savedName = localStorage.getItem(PLAYER_NAME_KEY);
+        if (savedName) {
+          el.inputPlayerName.value = savedName;
+        }
+      } catch (err) {
+        // 無視
+      }
+      setDifficultyUI("normal");
+    })();
   </script>
 </body>
 </html>
